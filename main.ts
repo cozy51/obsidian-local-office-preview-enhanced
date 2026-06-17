@@ -212,13 +212,27 @@ class LocalOfficePreviewView extends FileView {
     await this.loadFile(file, { forcePdf: false });
   }
 
+  async onUnloadFile() {
+    this.file = null;
+    this.workbook = null;
+    this.selectedSheet = "";
+    this.contentEl.empty();
+    this.contentEl.removeClass("lop-view");
+  }
+
+  async onClose() {
+    this.contentEl.empty();
+    this.contentEl.removeClass("lop-view");
+  }
+
   async loadFile(file: TFile, options: { forcePdf: boolean }) {
     this.file = file;
     this.contentEl.empty();
-    this.contentEl.addClass("lop-view");
+    this.contentEl.removeClass("lop-view");
 
-    const toolbar = this.contentEl.createDiv({ cls: "lop-toolbar" });
-    const body = this.contentEl.createDiv({ cls: "lop-body" });
+    const root = this.contentEl.createDiv({ cls: "lop-view" });
+    const toolbar = root.createDiv({ cls: "lop-toolbar" });
+    const body = root.createDiv({ cls: "lop-body" });
     const status = toolbar.createDiv({ cls: "lop-status", text: file.path });
     const extension = file.extension.toLowerCase();
 

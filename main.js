@@ -672,12 +672,24 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.selectedSheet = "";
     await this.loadFile(file, { forcePdf: false });
   }
+  async onUnloadFile() {
+    this.file = null;
+    this.workbook = null;
+    this.selectedSheet = "";
+    this.contentEl.empty();
+    this.contentEl.removeClass("lop-view");
+  }
+  async onClose() {
+    this.contentEl.empty();
+    this.contentEl.removeClass("lop-view");
+  }
   async loadFile(file, options) {
     this.file = file;
     this.contentEl.empty();
-    this.contentEl.addClass("lop-view");
-    const toolbar = this.contentEl.createDiv({ cls: "lop-toolbar" });
-    const body = this.contentEl.createDiv({ cls: "lop-body" });
+    this.contentEl.removeClass("lop-view");
+    const root = this.contentEl.createDiv({ cls: "lop-view" });
+    const toolbar = root.createDiv({ cls: "lop-toolbar" });
+    const body = root.createDiv({ cls: "lop-body" });
     const status = toolbar.createDiv({ cls: "lop-status", text: file.path });
     const extension = file.extension.toLowerCase();
     if (TEXT_EXTENSIONS.includes(extension)) {
