@@ -945,7 +945,7 @@ function New-FirstComObject([string[]]$progIds) {
     try {
       return New-Object -ComObject $progId
     } catch {
-      $errors += "$progId: $($_.Exception.Message)"
+      $errors += "$($progId): $($_.Exception.Message)"
     }
   }
   throw "No supported Office/WPS COM application could be created. $($errors -join '; ')"
