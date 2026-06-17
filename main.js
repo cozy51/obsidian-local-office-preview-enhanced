@@ -695,6 +695,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.file = null;
     this.workbook = null;
     this.selectedSheet = "";
+    this.pdfObjectUrl = null;
     this.plugin = plugin;
   }
   getViewType() {
@@ -710,6 +711,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     await this.loadFile(file, { forcePdf: false });
   }
   async onUnloadFile() {
+    this.revokePdfObjectUrl();
     this.file = null;
     this.workbook = null;
     this.selectedSheet = "";
@@ -717,10 +719,12 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.contentEl.removeClass("lop-view");
   }
   async onClose() {
+    this.revokePdfObjectUrl();
     this.contentEl.empty();
     this.contentEl.removeClass("lop-view");
   }
   async loadFile(file, options) {
+    this.revokePdfObjectUrl();
     this.file = file;
     this.contentEl.empty();
     this.contentEl.removeClass("lop-view");
@@ -851,19 +855,33 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     status.setText(`Converting: ${file.path}`);
     try {
       const pdfPath = await this.plugin.convertOfficeToPdf(file, force);
+      const pdfUrl = this.createPdfObjectUrl(pdfPath);
       body.empty();
-      const embed = body.createEl("embed", {
+      const iframe = body.createEl("iframe", {
         cls: "lop-pdf",
         attr: {
-          src: pathToFileUrl(pdfPath),
-          type: "application/pdf"
+          src: pdfUrl
         }
       });
-      embed.setAttr("title", `${file.basename}.pdf`);
+      iframe.setAttr("title", `${file.basename}.pdf`);
       status.setText(`PDF preview: ${path.basename(pdfPath)}`);
     } catch (error) {
       body.empty();
       this.renderError(body, status, error);
+    }
+  }
+  createPdfObjectUrl(pdfPath) {
+    this.revokePdfObjectUrl();
+    const bytes = fs.readFileSync(pdfPath);
+    const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const blob = new Blob([arrayBuffer], { type: "application/pdf" });
+    this.pdfObjectUrl = URL.createObjectURL(blob);
+    return this.pdfObjectUrl;
+  }
+  revokePdfObjectUrl() {
+    if (this.pdfObjectUrl) {
+      URL.revokeObjectURL(this.pdfObjectUrl);
+      this.pdfObjectUrl = null;
     }
   }
   renderError(body, status, error) {
@@ -1014,11 +1032,6 @@ function toPowerShellString(value) {
 }
 function getErrorMessage(error) {
   return error instanceof Error ? error.message : String(error);
-}
-function pathToFileUrl(filePath) {
-  let resolved = path.resolve(filePath).replace(/\\/g, "/");
-  if (!resolved.startsWith("/")) resolved = `/${resolved}`;
-  return encodeURI(`file://${resolved}`);
 }
 function unique(items) {
   return [...new Set(items)];

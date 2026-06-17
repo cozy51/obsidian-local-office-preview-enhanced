@@ -231,6 +231,7 @@ class LocalOfficePreviewView extends FileView {
   file: TFile | null = null;
   workbook: FastWorkbook | null = null;
   selectedSheet = "";
+  pdfObjectUrl: string | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: LocalOfficePreviewPlugin) {
     super(leaf);
@@ -253,6 +254,7 @@ class LocalOfficePreviewView extends FileView {
   }
 
   async onUnloadFile() {
+    this.revokePdfObjectUrl();
     this.file = null;
     this.workbook = null;
     this.selectedSheet = "";
@@ -261,11 +263,13 @@ class LocalOfficePreviewView extends FileView {
   }
 
   async onClose() {
+    this.revokePdfObjectUrl();
     this.contentEl.empty();
     this.contentEl.removeClass("lop-view");
   }
 
   async loadFile(file: TFile, options: { forcePdf: boolean }) {
+    this.revokePdfObjectUrl();
     this.file = file;
     this.contentEl.empty();
     this.contentEl.removeClass("lop-view");
@@ -422,19 +426,35 @@ class LocalOfficePreviewView extends FileView {
 
     try {
       const pdfPath = await this.plugin.convertOfficeToPdf(file, force);
+      const pdfUrl = this.createPdfObjectUrl(pdfPath);
       body.empty();
-      const embed = body.createEl("embed", {
+      const iframe = body.createEl("iframe", {
         cls: "lop-pdf",
         attr: {
-          src: pathToFileUrl(pdfPath),
-          type: "application/pdf"
+          src: pdfUrl
         }
       });
-      embed.setAttr("title", `${file.basename}.pdf`);
+      iframe.setAttr("title", `${file.basename}.pdf`);
       status.setText(`PDF preview: ${path.basename(pdfPath)}`);
     } catch (error) {
       body.empty();
       this.renderError(body, status, error);
+    }
+  }
+
+  createPdfObjectUrl(pdfPath: string): string {
+    this.revokePdfObjectUrl();
+    const bytes = fs.readFileSync(pdfPath);
+    const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const blob = new Blob([arrayBuffer], { type: "application/pdf" });
+    this.pdfObjectUrl = URL.createObjectURL(blob);
+    return this.pdfObjectUrl;
+  }
+
+  revokePdfObjectUrl() {
+    if (this.pdfObjectUrl) {
+      URL.revokeObjectURL(this.pdfObjectUrl);
+      this.pdfObjectUrl = null;
     }
   }
 
