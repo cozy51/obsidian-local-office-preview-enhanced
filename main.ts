@@ -310,14 +310,7 @@ class LocalOfficePreviewView extends FileView {
         void this.renderPdf(file, body, status, true);
       });
 
-      if (this.plugin.hasPdfCache(file) || this.plugin.settings.autoConvertOffice) {
-        await this.renderPdf(file, body, status, options.forcePdf);
-      } else {
-        body.createDiv({
-          cls: "lop-empty",
-          text: "Click Refresh PDF to create a temporary local PDF preview."
-        });
-      }
+      await this.renderPdf(file, body, status, options.forcePdf);
       return;
     }
 
@@ -348,16 +341,7 @@ class LocalOfficePreviewView extends FileView {
     });
 
     if (extension === "xls") {
-      if (this.plugin.hasPdfCache(file) || this.plugin.settings.autoConvertOffice) {
-        await this.renderPdf(file, body, status, false);
-      } else {
-        body.empty();
-        body.createDiv({
-          cls: "lop-empty",
-          text: "Legacy .xls files use PDF preview. Click PDF Preview to create a temporary local preview."
-        });
-        status.setText(`Excel PDF preview available: ${file.path}`);
-      }
+      await this.renderPdf(file, body, status, false);
       return;
     }
 
@@ -518,18 +502,6 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.sofficePath)
           .onChange(async (value) => {
             this.plugin.settings.sofficePath = value.trim();
-            await this.plugin.saveSettings();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName("Auto-convert PPT and Word")
-      .setDesc("Automatically create a temporary PDF preview when opening PPT or Word files.")
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.autoConvertOffice)
-          .onChange(async (value) => {
-            this.plugin.settings.autoConvertOffice = value;
             await this.plugin.saveSettings();
           })
       );
