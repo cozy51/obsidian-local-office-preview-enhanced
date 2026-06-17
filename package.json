@@ -17,7 +17,7 @@
     "xlsx",
     "docx"
   ],
-  "author": "Panodux",
+  "author": "tndgyq",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.11.30",

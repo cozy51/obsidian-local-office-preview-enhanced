@@ -50,7 +50,7 @@ export default class LocalOfficePreviewPlugin extends Plugin {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
 
     this.registerView(VIEW_TYPE, (leaf) => new LocalOfficePreviewView(leaf, this));
-    this.registerExtensions(ALL_EXTENSIONS, VIEW_TYPE);
+    this.registerFileExtensions();
     this.addSettingTab(new LocalOfficePreviewSettingTab(this.app, this));
 
     this.addCommand({
@@ -80,6 +80,19 @@ export default class LocalOfficePreviewPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+  }
+
+  registerFileExtensions() {
+    for (const extension of ALL_EXTENSIONS) {
+      try {
+        this.registerExtensions([extension], VIEW_TYPE);
+      } catch (error) {
+        console.warn(
+          `[${PLUGIN_ID}] Could not register .${extension}. It may already be handled by another plugin.`,
+          error
+        );
+      }
+    }
   }
 
   getVaultBasePath(): string {
