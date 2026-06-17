@@ -633,6 +633,38 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     fs.mkdirSync(cacheDir, { recursive: true });
     const tempInput = path.join(workDir, `input${extension}`);
     fs.copyFileSync(sourcePath, tempInput);
+    const errors = [];
+    try {
+      await this.convertWithLibreOffice(tempInput, workDir);
+      const convertedPdf = path.join(workDir, "input.pdf");
+      if (!fs.existsSync(convertedPdf)) {
+        throw new Error("LibreOffice finished without producing a PDF.");
+      }
+      fs.copyFileSync(convertedPdf, pdfPath);
+      return pdfPath;
+    } catch (error) {
+      errors.push(`LibreOffice: ${getErrorMessage(error)}`);
+    }
+    if (process.platform === "win32") {
+      try {
+        await this.convertWithDesktopOffice(tempInput, pdfPath);
+        if (!fs.existsSync(pdfPath)) {
+          throw new Error("Desktop Office finished without producing a PDF.");
+        }
+        return pdfPath;
+      } catch (error) {
+        errors.push(`Desktop Office/WPS: ${getErrorMessage(error)}`);
+      }
+    }
+    throw new Error(
+      [
+        "Could not create a PDF preview.",
+        "Install LibreOffice, set the soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows.",
+        ...errors
+      ].join("\n")
+    );
+  }
+  async convertWithLibreOffice(inputPath, outputDir) {
     await execFilePromise(this.findSoffice(), [
       "--headless",
       "--nologo",
@@ -641,15 +673,20 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
       "--convert-to",
       "pdf",
       "--outdir",
-      workDir,
-      tempInput
+      outputDir,
+      inputPath
     ]);
-    const convertedPdf = path.join(workDir, "input.pdf");
-    if (!fs.existsSync(convertedPdf)) {
-      throw new Error("LibreOffice finished without producing a PDF.");
-    }
-    fs.copyFileSync(convertedPdf, pdfPath);
-    return pdfPath;
+  }
+  async convertWithDesktopOffice(inputPath, outputPath) {
+    const extension = path.extname(inputPath).toLowerCase();
+    const script = getDesktopOfficeExportScript(inputPath, outputPath, extension);
+    await execFilePromise("powershell.exe", [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-Command",
+      script
+    ]);
   }
 };
 var LocalOfficePreviewView = class extends import_obsidian.FileView {
@@ -836,7 +873,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     container.createDiv({ text: "Preview failed." });
     container.createEl("p", { text: message });
     container.createEl("p", {
-      text: "For PPT, Word, and Excel PDF preview, install LibreOffice or set the full soffice.exe path in plugin settings."
+      text: "For PPT, Word, legacy .xls, and Excel PDF preview, install LibreOffice, set the full soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows."
     });
     container.createEl("code", {
       text: "C:\\Program Files\\LibreOffice\\program\\soffice.exe"
@@ -897,6 +934,86 @@ function execFilePromise(command, args) {
       }
     );
   });
+}
+function getDesktopOfficeExportScript(inputPath, outputPath, extension) {
+  const input = toPowerShellString(inputPath);
+  const output = toPowerShellString(outputPath);
+  const createComHelper = `
+function New-FirstComObject([string[]]$progIds) {
+  $errors = @()
+  foreach ($progId in $progIds) {
+    try {
+      return New-Object -ComObject $progId
+    } catch {
+      $errors += "$progId: $($_.Exception.Message)"
+    }
+  }
+  throw "No supported Office/WPS COM application could be created. $($errors -join '; ')"
+}
+`;
+  if (PPT_EXTENSIONS.includes(extension.replace(".", ""))) {
+    return `
+$ErrorActionPreference = 'Stop'
+${createComHelper}
+$inputPath = ${input}
+$outputPath = ${output}
+$app = $null
+$presentation = $null
+try {
+  $app = New-FirstComObject @('Kwpp.Application', 'PowerPoint.Application')
+  $presentation = $app.Presentations.Open($inputPath, $true, $true, $false)
+  $presentation.SaveAs($outputPath, 32)
+} finally {
+  if ($presentation -ne $null) { $presentation.Close() | Out-Null; [System.Runtime.InteropServices.Marshal]::ReleaseComObject($presentation) | Out-Null }
+  if ($app -ne $null) { $app.Quit() | Out-Null; [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null }
+}
+`;
+  }
+  if (EXCEL_EXTENSIONS.includes(extension.replace(".", ""))) {
+    return `
+$ErrorActionPreference = 'Stop'
+${createComHelper}
+$inputPath = ${input}
+$outputPath = ${output}
+$app = $null
+$workbook = $null
+try {
+  $app = New-FirstComObject @('Ket.Application', 'Excel.Application')
+  $app.DisplayAlerts = $false
+  $workbook = $app.Workbooks.Open($inputPath, 3, $true)
+  $workbook.ExportAsFixedFormat(0, $outputPath)
+} finally {
+  if ($workbook -ne $null) { $workbook.Close($false) | Out-Null; [System.Runtime.InteropServices.Marshal]::ReleaseComObject($workbook) | Out-Null }
+  if ($app -ne $null) { $app.Quit() | Out-Null; [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null }
+}
+`;
+  }
+  if (WORD_EXTENSIONS.includes(extension.replace(".", ""))) {
+    return `
+$ErrorActionPreference = 'Stop'
+${createComHelper}
+$inputPath = ${input}
+$outputPath = ${output}
+$app = $null
+$document = $null
+try {
+  $app = New-FirstComObject @('Kwps.Application', 'Word.Application')
+  $app.Visible = $false
+  $document = $app.Documents.Open($inputPath, $false, $true)
+  $document.ExportAsFixedFormat($outputPath, 17)
+} finally {
+  if ($document -ne $null) { $document.Close($false) | Out-Null; [System.Runtime.InteropServices.Marshal]::ReleaseComObject($document) | Out-Null }
+  if ($app -ne $null) { $app.Quit() | Out-Null; [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null }
+}
+`;
+  }
+  throw new Error(`Desktop Office PDF export does not support ${extension}.`);
+}
+function toPowerShellString(value) {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+function getErrorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
 }
 function pathToFileUrl(filePath) {
   let resolved = path.resolve(filePath).replace(/\\/g, "/");

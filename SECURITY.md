@@ -5,8 +5,9 @@ Local Office Preview is designed for local, read-only preview.
 ## What the plugin does
 
 - Reads supported files from the current Obsidian vault.
-- Parses Excel workbooks locally with the bundled `xlsx` library for fast preview.
+- Parses Excel `.xlsx` workbooks locally with a lightweight read-only XML parser for fast preview.
 - Runs local LibreOffice `soffice` for PPT, Word, and optional Excel PDF previews.
+- On Windows, can use local WPS Office or Microsoft Office COM automation as a fallback PDF exporter.
 - Writes temporary generated PDFs to the operating system temp directory.
 
 ## What the plugin does not do
@@ -18,4 +19,4 @@ Local Office Preview is designed for local, read-only preview.
 
 ## Remaining risk
 
-Any Obsidian community plugin runs with local plugin permissions. Office conversion also depends on LibreOffice's handling of the input document. Only preview files from sources you trust.
+Any Obsidian community plugin runs with local plugin permissions. Office conversion also depends on LibreOffice, WPS Office, or Microsoft Office handling the input document. Only preview files from sources you trust.

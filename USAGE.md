@@ -25,13 +25,12 @@ Use `PDF Preview` when:
 
 ## PPT and Word
 
-PPT and Word files are converted locally to temporary PDFs by LibreOffice, then shown in Obsidian.
+PPT and Word files are converted locally to temporary PDFs, then shown in Obsidian. The plugin tries LibreOffice first. On Windows, it falls back to WPS Office or Microsoft Office.
 
 If conversion fails:
 
-1. Install LibreOffice.
-2. Open plugin settings.
-3. Set the full path to `soffice.exe`.
+1. Install LibreOffice, WPS Office, or Microsoft Office.
+2. If using LibreOffice, open plugin settings and set the full path to `soffice.exe` when auto-detection fails.
 
 Common Windows path:
 

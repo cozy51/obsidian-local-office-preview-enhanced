@@ -26,7 +26,7 @@ Generated PDFs are cached in the operating system temp directory, not in the Obs
 - No upload to third-party services.
 - No edits are written back to Office files.
 - Temporary PDF previews are stored under the system temp directory.
-- Office-to-PDF conversion uses your local LibreOffice installation.
+- Office-to-PDF conversion tries your local LibreOffice installation first. On Windows, it falls back to WPS Office or Microsoft Office COM export.
 
 ## Requirement for PPT and Word preview
 
@@ -45,7 +45,9 @@ C:\Program Files (x86)\LibreOffice\program\soffice.exe
 
 If LibreOffice is installed somewhere else, set the full `soffice.exe` path in the plugin settings.
 
-Excel `.xlsx` fast preview does not require LibreOffice. Legacy `.xls` preview and Excel PDF preview do.
+On Windows, WPS Office or Microsoft Office can also be used. No LibreOffice path is required when WPS/Office COM export works.
+
+Excel `.xlsx` fast preview does not require LibreOffice or WPS. Legacy `.xls` preview and Excel PDF preview require LibreOffice, WPS Office, or Microsoft Office.
 
 ## Development
 
