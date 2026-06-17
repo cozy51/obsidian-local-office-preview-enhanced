@@ -1,0 +1,90 @@
+# Local Office Preview
+
+Local Office Preview is a desktop-only, read-only Obsidian plugin for previewing Office and text files without creating duplicate preview files in your vault.
+
+Supported files:
+
+- PowerPoint: `.ppt`, `.pptx`, `.pps`, `.ppsx`
+- Excel: `.xls`, `.xlsx`
+- Word: `.doc`, `.docx`
+- Text: `.txt`, `.log`
+
+## Preview strategy
+
+- Excel `.xlsx` opens in fast table preview by default.
+- Legacy Excel `.xls` uses PDF preview.
+- PowerPoint opens as a local temporary PDF preview by default.
+- Word opens as a local temporary PDF preview by default.
+- TXT and LOG files open directly as text.
+- Excel also has a PDF preview button for complex workbooks where layout matters.
+
+Generated PDFs are cached in the operating system temp directory, not in the Obsidian vault. Your GitHub repository can keep only the original Office and text files.
+
+## Privacy and safety
+
+- No network requests.
+- No upload to third-party services.
+- No edits are written back to Office files.
+- Temporary PDF previews are stored under the system temp directory.
+- Office-to-PDF conversion uses your local LibreOffice installation.
+
+## Requirement for PPT and Word preview
+
+Install LibreOffice:
+
+```text
+https://www.libreoffice.org/download/download-libreoffice/
+```
+
+On Windows, the plugin tries these paths automatically:
+
+```text
+C:\Program Files\LibreOffice\program\soffice.exe
+C:\Program Files (x86)\LibreOffice\program\soffice.exe
+```
+
+If LibreOffice is installed somewhere else, set the full `soffice.exe` path in the plugin settings.
+
+Excel `.xlsx` fast preview does not require LibreOffice. Legacy `.xls` preview and Excel PDF preview do.
+
+## Development
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Build:
+
+```bash
+npm run build
+```
+
+Development watch:
+
+```bash
+npm run dev
+```
+
+## Local installation
+
+After building, copy these files into your vault:
+
+```text
+<your-vault>/.obsidian/plugins/local-office-preview/
+  main.js
+  manifest.json
+  styles.css
+```
+
+Then restart Obsidian or reload community plugins, and enable `Local Office Preview`.
+
+## Marketplace preparation
+
+Before submitting to the Obsidian community plugin market:
+
+1. Publish this repository publicly on GitHub.
+2. Make sure the release contains `main.js`, `manifest.json`, and `styles.css`.
+3. Tag the release with the same version as `manifest.json`, for example `0.1.0`.
+4. Submit a pull request to `obsidianmd/obsidian-releases`.

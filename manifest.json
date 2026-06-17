@@ -1,0 +1,10 @@
+{
+  "id": "local-office-preview",
+  "name": "Local Office Preview",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Read-only local preview for PowerPoint, Excel, Word, and text files in Obsidian.",
+  "author": "Panodux",
+  "authorUrl": "",
+  "isDesktopOnly": true
+}

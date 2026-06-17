@@ -1,0 +1,635 @@
+import {
+  App,
+  FileView,
+  Notice,
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  TFile,
+  WorkspaceLeaf
+} from "obsidian";
+import { strFromU8, unzipSync } from "fflate";
+import * as childProcess from "child_process";
+import * as crypto from "crypto";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+
+const VIEW_TYPE = "local-office-preview-view";
+const PLUGIN_ID = "local-office-preview";
+
+const PPT_EXTENSIONS = ["ppt", "pptx", "pps", "ppsx"];
+const EXCEL_EXTENSIONS = ["xls", "xlsx"];
+const WORD_EXTENSIONS = ["doc", "docx"];
+const TEXT_EXTENSIONS = ["txt", "log"];
+const ALL_EXTENSIONS = [
+  ...PPT_EXTENSIONS,
+  ...EXCEL_EXTENSIONS,
+  ...WORD_EXTENSIONS,
+  ...TEXT_EXTENSIONS
+];
+
+interface LocalOfficePreviewSettings {
+  sofficePath: string;
+  autoConvertOffice: boolean;
+  maxExcelRows: number;
+  maxExcelColumns: number;
+}
+
+const DEFAULT_SETTINGS: LocalOfficePreviewSettings = {
+  sofficePath: "",
+  autoConvertOffice: true,
+  maxExcelRows: 300,
+  maxExcelColumns: 80
+};
+
+export default class LocalOfficePreviewPlugin extends Plugin {
+  settings: LocalOfficePreviewSettings;
+
+  async onload() {
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+
+    this.registerView(VIEW_TYPE, (leaf) => new LocalOfficePreviewView(leaf, this));
+    this.registerExtensions(ALL_EXTENSIONS, VIEW_TYPE);
+    this.addSettingTab(new LocalOfficePreviewSettingTab(this.app, this));
+
+    this.addCommand({
+      id: "refresh-current-preview",
+      name: "Refresh current preview",
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(LocalOfficePreviewView);
+        if (!view || !view.file) return false;
+        if (checking) return true;
+        void view.loadFile(view.file, { forcePdf: true });
+        return true;
+      }
+    });
+
+    this.addCommand({
+      id: "clear-temp-cache",
+      name: "Clear temporary PDF cache",
+      callback: () => {
+        const cacheDir = this.getCacheDir();
+        if (fs.existsSync(cacheDir)) {
+          fs.rmSync(cacheDir, { recursive: true, force: true });
+        }
+        new Notice("Local Office Preview cache cleared.");
+      }
+    });
+  }
+
+  async saveSettings() {
+    await this.saveData(this.settings);
+  }
+
+  getVaultBasePath(): string {
+    const adapter = this.app.vault.adapter as {
+      getBasePath?: () => string;
+    };
+    if (!adapter || typeof adapter.getBasePath !== "function") {
+      throw new Error("Local Office Preview requires Obsidian desktop with a local filesystem vault.");
+    }
+    return adapter.getBasePath();
+  }
+
+  getFullPath(vaultPath: string): string {
+    const adapter = this.app.vault.adapter as {
+      getFullPath?: (path: string) => string;
+    };
+    if (adapter && typeof adapter.getFullPath === "function") {
+      return adapter.getFullPath(vaultPath);
+    }
+    return path.join(this.getVaultBasePath(), vaultPath);
+  }
+
+  getCacheDir(): string {
+    const vaultKey = crypto.createHash("sha1").update(this.getVaultBasePath()).digest("hex");
+    return path.join(os.tmpdir(), PLUGIN_ID, vaultKey);
+  }
+
+  findSoffice(): string {
+    const configured = this.settings.sofficePath ? [this.settings.sofficePath] : [];
+    const candidates = [
+      ...configured,
+      "soffice",
+      "libreoffice",
+      "C:\\Program Files\\LibreOffice\\program\\soffice.exe",
+      "C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe",
+      "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+      "/usr/bin/soffice",
+      "/usr/local/bin/soffice",
+      "/snap/bin/libreoffice"
+    ];
+
+    for (const candidate of unique(candidates.filter(Boolean))) {
+      if (candidate === "soffice" || candidate === "libreoffice") return candidate;
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    return this.settings.sofficePath || "soffice";
+  }
+
+  async convertOfficeToPdf(file: TFile, force: boolean): Promise<string> {
+    const sourcePath = this.getFullPath(file.path);
+    const sourceStat = fs.statSync(sourcePath);
+    const extension = path.extname(sourcePath);
+    const cacheKey = crypto
+      .createHash("sha1")
+      .update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}`)
+      .digest("hex");
+
+    const cacheDir = this.getCacheDir();
+    const workDir = path.join(cacheDir, "work", cacheKey);
+    const pdfPath = path.join(cacheDir, `${cacheKey}.pdf`);
+
+    if (!force && fs.existsSync(pdfPath)) {
+      return pdfPath;
+    }
+
+    fs.mkdirSync(workDir, { recursive: true });
+    fs.mkdirSync(cacheDir, { recursive: true });
+
+    const tempInput = path.join(workDir, `input${extension}`);
+    fs.copyFileSync(sourcePath, tempInput);
+
+    await execFilePromise(this.findSoffice(), [
+      "--headless",
+      "--nologo",
+      "--nodefault",
+      "--nofirststartwizard",
+      "--convert-to",
+      "pdf",
+      "--outdir",
+      workDir,
+      tempInput
+    ]);
+
+    const convertedPdf = path.join(workDir, "input.pdf");
+    if (!fs.existsSync(convertedPdf)) {
+      throw new Error("LibreOffice finished without producing a PDF.");
+    }
+
+    fs.copyFileSync(convertedPdf, pdfPath);
+    return pdfPath;
+  }
+}
+
+class LocalOfficePreviewView extends FileView {
+  plugin: LocalOfficePreviewPlugin;
+  file: TFile | null = null;
+  workbook: FastWorkbook | null = null;
+  selectedSheet = "";
+
+  constructor(leaf: WorkspaceLeaf, plugin: LocalOfficePreviewPlugin) {
+    super(leaf);
+    this.plugin = plugin;
+  }
+
+  getViewType() {
+    return VIEW_TYPE;
+  }
+
+  getDisplayText() {
+    return this.file ? this.file.basename : "Local Office Preview";
+  }
+
+  async onLoadFile(file: TFile) {
+    this.file = file;
+    this.workbook = null;
+    this.selectedSheet = "";
+    await this.loadFile(file, { forcePdf: false });
+  }
+
+  async loadFile(file: TFile, options: { forcePdf: boolean }) {
+    this.file = file;
+    this.contentEl.empty();
+    this.contentEl.addClass("lop-view");
+
+    const toolbar = this.contentEl.createDiv({ cls: "lop-toolbar" });
+    const body = this.contentEl.createDiv({ cls: "lop-body" });
+    const status = toolbar.createDiv({ cls: "lop-status", text: file.path });
+    const extension = file.extension.toLowerCase();
+
+    if (TEXT_EXTENSIONS.includes(extension)) {
+      await this.renderText(file, body, status);
+      return;
+    }
+
+    if (EXCEL_EXTENSIONS.includes(extension)) {
+      await this.renderExcel(file, toolbar, body, status, extension);
+      return;
+    }
+
+    if (PPT_EXTENSIONS.includes(extension) || WORD_EXTENSIONS.includes(extension)) {
+      const refreshButton = toolbar.createEl("button", { text: "Refresh PDF" });
+      refreshButton.addEventListener("click", () => {
+        void this.renderPdf(file, body, status, true);
+      });
+
+      if (this.plugin.settings.autoConvertOffice) {
+        await this.renderPdf(file, body, status, options.forcePdf);
+      } else {
+        body.createDiv({
+          cls: "lop-empty",
+          text: "Click Refresh PDF to create a temporary local PDF preview."
+        });
+      }
+      return;
+    }
+
+    body.createDiv({ cls: "lop-error", text: `Unsupported file type: ${extension}` });
+  }
+
+  async renderText(file: TFile, body: HTMLElement, status: HTMLElement) {
+    body.empty();
+    try {
+      const text = await this.app.vault.read(file);
+      body.createEl("pre", { cls: "lop-text", text });
+      status.setText(`Text preview: ${file.path}`);
+    } catch (error) {
+      this.renderError(body, status, error);
+    }
+  }
+
+  async renderExcel(
+    file: TFile,
+    toolbar: HTMLElement,
+    body: HTMLElement,
+    status: HTMLElement,
+    extension: string
+  ) {
+    const pdfButton = toolbar.createEl("button", { text: "PDF Preview" });
+    pdfButton.addEventListener("click", () => {
+      void this.renderPdf(file, body, status, false);
+    });
+
+    if (extension === "xls") {
+      body.empty();
+      body.createDiv({
+        cls: "lop-empty",
+        text: "Legacy .xls files use PDF preview. Fast table preview is available for .xlsx files."
+      });
+      status.setText(`Excel PDF preview available: ${file.path}`);
+      return;
+    }
+
+    body.empty();
+    body.createDiv({ cls: "lop-empty", text: "Loading workbook..." });
+    status.setText(`Excel fast preview: ${file.path}`);
+
+    try {
+      if (!this.workbook) {
+        const buffer = await this.app.vault.readBinary(file);
+        this.workbook = parseXlsxFast(new Uint8Array(buffer));
+        this.selectedSheet = this.workbook.sheets[0]?.name || "";
+      }
+
+      const sheetSelect = toolbar.createEl("select");
+      for (const sheetName of this.workbook.sheets.map((sheet) => sheet.name)) {
+        sheetSelect.createEl("option", {
+          text: sheetName,
+          value: sheetName
+        });
+      }
+      sheetSelect.value = this.selectedSheet;
+      sheetSelect.addEventListener("change", () => {
+        this.selectedSheet = sheetSelect.value;
+        this.renderExcelSheet(body, status);
+      });
+
+      this.renderExcelSheet(body, status);
+    } catch (error) {
+      this.renderError(body, status, error);
+    }
+  }
+
+  renderExcelSheet(body: HTMLElement, status: HTMLElement) {
+    body.empty();
+    if (!this.workbook || !this.selectedSheet) {
+      body.createDiv({ cls: "lop-empty", text: "This workbook has no visible sheets." });
+      return;
+    }
+
+    const sheet = this.workbook.sheets.find((candidate) => candidate.name === this.selectedSheet);
+    if (!sheet) {
+      body.createDiv({ cls: "lop-empty", text: "Selected sheet could not be found." });
+      return;
+    }
+
+    const maxRows = Math.max(1, this.plugin.settings.maxExcelRows);
+    const maxColumns = Math.max(1, this.plugin.settings.maxExcelColumns);
+    const rowCount = sheet.rows.length;
+    const columnCount = Math.min(maxColumns, getMaxColumnCount(sheet.rows));
+    const visibleRowCount = Math.min(maxRows, rowCount);
+
+    body.createDiv({
+      cls: "lop-sheet-info",
+      text: `${this.selectedSheet} · showing ${visibleRowCount}/${rowCount} rows · ${columnCount} columns`
+    });
+
+    const tableWrap = body.createDiv({ cls: "lop-table-wrap" });
+    const table = tableWrap.createEl("table", { cls: "lop-table" });
+    const thead = table.createEl("thead");
+    const headerRow = thead.createEl("tr");
+    headerRow.createEl("th", { text: "#" });
+    for (let columnIndex = 0; columnIndex < columnCount; columnIndex += 1) {
+      headerRow.createEl("th", { text: columnLabel(columnIndex) });
+    }
+
+    const tbody = table.createEl("tbody");
+    for (let rowIndex = 1; rowIndex <= visibleRowCount; rowIndex += 1) {
+      const row = sheet.rows[rowIndex - 1] || [];
+      const tr = tbody.createEl("tr");
+      tr.createEl("th", { text: String(rowIndex) });
+      for (let columnIndex = 1; columnIndex <= columnCount; columnIndex += 1) {
+        tr.createEl("td", { text: row[columnIndex - 1] || "" });
+      }
+    }
+
+    status.setText(`Excel fast preview: ${this.file?.path ?? ""}`);
+  }
+
+  async renderPdf(file: TFile, body: HTMLElement, status: HTMLElement, force: boolean) {
+    body.empty();
+    body.createDiv({ cls: "lop-empty", text: "Converting locally with LibreOffice..." });
+    status.setText(`Converting: ${file.path}`);
+
+    try {
+      const pdfPath = await this.plugin.convertOfficeToPdf(file, force);
+      body.empty();
+      const embed = body.createEl("embed", {
+        cls: "lop-pdf",
+        attr: {
+          src: pathToFileUrl(pdfPath),
+          type: "application/pdf"
+        }
+      });
+      embed.setAttr("title", `${file.basename}.pdf`);
+      status.setText(`PDF preview: ${path.basename(pdfPath)}`);
+    } catch (error) {
+      body.empty();
+      this.renderError(body, status, error);
+    }
+  }
+
+  renderError(body: HTMLElement, status: HTMLElement, error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    status.setText("Preview failed");
+    const container = body.createDiv({ cls: "lop-error" });
+    container.createDiv({ text: "Preview failed." });
+    container.createEl("p", { text: message });
+    container.createEl("p", {
+      text: "For PPT, Word, and Excel PDF preview, install LibreOffice or set the full soffice.exe path in plugin settings."
+    });
+    container.createEl("code", {
+      text: "C:\\Program Files\\LibreOffice\\program\\soffice.exe"
+    });
+  }
+}
+
+class LocalOfficePreviewSettingTab extends PluginSettingTab {
+  plugin: LocalOfficePreviewPlugin;
+
+  constructor(app: App, plugin: LocalOfficePreviewPlugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+
+    containerEl.createEl("h2", { text: "Local Office Preview" });
+
+    new Setting(containerEl)
+      .setName("LibreOffice soffice path")
+      .setDesc("Leave empty to auto-detect. Set the full path if PDF conversion fails.")
+      .addText((text) =>
+        text
+          .setPlaceholder("C:\\Program Files\\LibreOffice\\program\\soffice.exe")
+          .setValue(this.plugin.settings.sofficePath)
+          .onChange(async (value) => {
+            this.plugin.settings.sofficePath = value.trim();
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Auto-convert PPT and Word")
+      .setDesc("Automatically create a temporary PDF preview when opening PPT or Word files.")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.autoConvertOffice)
+          .onChange(async (value) => {
+            this.plugin.settings.autoConvertOffice = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Excel fast preview row limit")
+      .setDesc("Limits rows rendered in Obsidian for performance.")
+      .addText((text) =>
+        text
+          .setPlaceholder("300")
+          .setValue(String(this.plugin.settings.maxExcelRows))
+          .onChange(async (value) => {
+            this.plugin.settings.maxExcelRows = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelRows);
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Excel fast preview column limit")
+      .setDesc("Limits columns rendered in Obsidian for performance.")
+      .addText((text) =>
+        text
+          .setPlaceholder("80")
+          .setValue(String(this.plugin.settings.maxExcelColumns))
+          .onChange(async (value) => {
+            this.plugin.settings.maxExcelColumns = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelColumns);
+            await this.plugin.saveSettings();
+          })
+      );
+
+    containerEl.createEl("p", {
+      text: "The plugin is read-only, does not make network requests, and stores PDF previews in the system temp directory instead of your vault."
+    });
+  }
+}
+
+function execFilePromise(command: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    childProcess.execFile(
+      command,
+      args,
+      { windowsHide: true, timeout: 120000 },
+      (error, stdout, stderr) => {
+        if (error) {
+          const detail = [error.message, stdout, stderr].filter(Boolean).join("\n");
+          reject(new Error(detail));
+          return;
+        }
+        resolve();
+      }
+    );
+  });
+}
+
+function pathToFileUrl(filePath: string): string {
+  let resolved = path.resolve(filePath).replace(/\\/g, "/");
+  if (!resolved.startsWith("/")) resolved = `/${resolved}`;
+  return encodeURI(`file://${resolved}`);
+}
+
+function unique<T>(items: T[]): T[] {
+  return [...new Set(items)];
+}
+
+interface FastWorkbook {
+  sheets: FastSheet[];
+}
+
+interface FastSheet {
+  name: string;
+  rows: string[][];
+}
+
+interface WorkbookSheetRef {
+  name: string;
+  relationshipId: string;
+}
+
+function parseXlsxFast(bytes: Uint8Array): FastWorkbook {
+  const zip = unzipSync(bytes);
+  const workbookXml = readZipText(zip, "xl/workbook.xml");
+  const workbookRelsXml = readZipText(zip, "xl/_rels/workbook.xml.rels");
+  const sharedStrings = readSharedStrings(zip);
+  const sheetRefs = readWorkbookSheets(workbookXml);
+  const relationships = readWorkbookRelationships(workbookRelsXml);
+
+  const sheets = sheetRefs.map((sheetRef) => {
+    const target = relationships.get(sheetRef.relationshipId);
+    const normalizedTarget = target ? normalizeSheetTarget(target) : "";
+    const rows = normalizedTarget && zip[normalizedTarget]
+      ? readWorksheetRows(readZipText(zip, normalizedTarget), sharedStrings)
+      : [];
+    return {
+      name: sheetRef.name,
+      rows
+    };
+  });
+
+  return { sheets };
+}
+
+function readSharedStrings(zip: Record<string, Uint8Array>): string[] {
+  const entry = zip["xl/sharedStrings.xml"];
+  if (!entry) return [];
+  const doc = parseXml(strFromU8(entry));
+  return Array.from(doc.getElementsByTagName("si")).map((item) => item.textContent || "");
+}
+
+function readWorkbookSheets(xml: string): WorkbookSheetRef[] {
+  const doc = parseXml(xml);
+  return Array.from(doc.getElementsByTagName("sheet")).map((sheet) => ({
+    name: sheet.getAttribute("name") || "Sheet",
+    relationshipId: sheet.getAttribute("r:id") || ""
+  }));
+}
+
+function readWorkbookRelationships(xml: string): Map<string, string> {
+  const doc = parseXml(xml);
+  const relationships = new Map<string, string>();
+  for (const relationship of Array.from(doc.getElementsByTagName("Relationship"))) {
+    const id = relationship.getAttribute("Id");
+    const target = relationship.getAttribute("Target");
+    if (id && target) relationships.set(id, target);
+  }
+  return relationships;
+}
+
+function readWorksheetRows(xml: string, sharedStrings: string[]): string[][] {
+  const doc = parseXml(xml);
+  const rows: string[][] = [];
+
+  for (const rowEl of Array.from(doc.getElementsByTagName("row"))) {
+    const rowNumber = Number.parseInt(rowEl.getAttribute("r") || "", 10);
+    const rowIndex = Number.isFinite(rowNumber) ? rowNumber - 1 : rows.length;
+    const row: string[] = rows[rowIndex] || [];
+
+    for (const cellEl of Array.from(rowEl.getElementsByTagName("c"))) {
+      const ref = cellEl.getAttribute("r") || "";
+      const columnIndex = cellRefToColumnIndex(ref);
+      if (columnIndex < 0) continue;
+      row[columnIndex] = readCellValue(cellEl, sharedStrings);
+    }
+
+    rows[rowIndex] = row;
+  }
+
+  return rows;
+}
+
+function readCellValue(cellEl: Element, sharedStrings: string[]): string {
+  const type = cellEl.getAttribute("t");
+  if (type === "inlineStr") {
+    const inlineString = cellEl.getElementsByTagName("is")[0];
+    return inlineString?.textContent || "";
+  }
+
+  const value = cellEl.getElementsByTagName("v")[0]?.textContent || "";
+  if (type === "s") {
+    const sharedStringIndex = Number.parseInt(value, 10);
+    return sharedStrings[sharedStringIndex] || "";
+  }
+
+  if (type === "b") return value === "1" ? "TRUE" : "FALSE";
+  return value;
+}
+
+function readZipText(zip: Record<string, Uint8Array>, key: string): string {
+  const entry = zip[key];
+  if (!entry) throw new Error(`Missing XLSX entry: ${key}`);
+  return strFromU8(entry);
+}
+
+function parseXml(xml: string): Document {
+  return new DOMParser().parseFromString(xml, "application/xml");
+}
+
+function normalizeSheetTarget(target: string): string {
+  const normalized = target.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (normalized.startsWith("xl/")) return normalized;
+  return `xl/${normalized}`;
+}
+
+function cellRefToColumnIndex(ref: string): number {
+  const letters = (ref.match(/^[A-Z]+/i) || [""])[0].toUpperCase();
+  if (!letters) return -1;
+  let index = 0;
+  for (const letter of letters) {
+    index = index * 26 + (letter.charCodeAt(0) - 64);
+  }
+  return index - 1;
+}
+
+function getMaxColumnCount(rows: string[][]): number {
+  return rows.reduce((max, row) => Math.max(max, row.length), 0);
+}
+
+function columnLabel(index: number): string {
+  let label = "";
+  let current = index + 1;
+  while (current > 0) {
+    const remainder = (current - 1) % 26;
+    label = String.fromCharCode(65 + remainder) + label;
+    current = Math.floor((current - 1) / 26);
+  }
+  return label;
+}
+
+function parsePositiveInteger(value: string, fallback: number): number {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+  return parsed;
+}
