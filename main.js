@@ -599,6 +599,15 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     const vaultKey = crypto.createHash("sha1").update(this.getVaultBasePath()).digest("hex");
     return path.join(os.tmpdir(), PLUGIN_ID, vaultKey);
   }
+  getPdfCachePath(file) {
+    const sourcePath = this.getFullPath(file.path);
+    const sourceStat = fs.statSync(sourcePath);
+    const cacheKey = crypto.createHash("sha1").update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}`).digest("hex");
+    return path.join(this.getCacheDir(), `${cacheKey}.pdf`);
+  }
+  hasPdfCache(file) {
+    return fs.existsSync(this.getPdfCachePath(file));
+  }
   findSoffice() {
     const configured = this.settings.sofficePath ? [this.settings.sofficePath] : [];
     const candidates = [
@@ -625,7 +634,7 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     const cacheKey = crypto.createHash("sha1").update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}`).digest("hex");
     const cacheDir = this.getCacheDir();
     const workDir = path.join(cacheDir, "work", cacheKey);
-    const pdfPath = path.join(cacheDir, `${cacheKey}.pdf`);
+    const pdfPath = this.getPdfCachePath(file);
     if (!force && fs.existsSync(pdfPath)) {
       return pdfPath;
     }
@@ -746,7 +755,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       refreshButton.addEventListener("click", () => {
         void this.renderPdf(file, body, status, true);
       });
-      if (this.plugin.settings.autoConvertOffice) {
+      if (this.plugin.hasPdfCache(file) || this.plugin.settings.autoConvertOffice) {
         await this.renderPdf(file, body, status, options.forcePdf);
       } else {
         body.createDiv({
@@ -775,12 +784,16 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       void this.renderPdf(file, body, status, false);
     });
     if (extension === "xls") {
-      body.empty();
-      body.createDiv({
-        cls: "lop-empty",
-        text: "Legacy .xls files use PDF preview. Fast table preview is available for .xlsx files."
-      });
-      status.setText(`Excel PDF preview available: ${file.path}`);
+      if (this.plugin.hasPdfCache(file) || this.plugin.settings.autoConvertOffice) {
+        await this.renderPdf(file, body, status, false);
+      } else {
+        body.empty();
+        body.createDiv({
+          cls: "lop-empty",
+          text: "Legacy .xls files use PDF preview. Click PDF Preview to create a temporary local preview."
+        });
+        status.setText(`Excel PDF preview available: ${file.path}`);
+      }
       return;
     }
     body.empty();
@@ -851,8 +864,12 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
   }
   async renderPdf(file, body, status, force) {
     body.empty();
-    body.createDiv({ cls: "lop-empty", text: "Converting locally with LibreOffice..." });
-    status.setText(`Converting: ${file.path}`);
+    const hasCache = !force && this.plugin.hasPdfCache(file);
+    body.createDiv({
+      cls: "lop-empty",
+      text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
+    });
+    status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
     try {
       const pdfPath = await this.plugin.convertOfficeToPdf(file, force);
       const pdfUrl = this.createPdfObjectUrl(pdfPath);
