@@ -6933,7 +6933,7 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
         const view = this.app.workspace.getActiveViewOfType(LocalOfficePreviewView);
         if (!view || !view.file) return false;
         if (checking) return true;
-        void view.loadFile(view.file, { forcePdf: true });
+        void view.renderFilePreview(view.file, { forcePdf: true });
         return true;
       }
     });
@@ -7103,7 +7103,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       if (!this.file) return;
       const extension = this.file.extension.toLowerCase();
       if (!PPT_EXTENSIONS.includes(extension) && !extension.includes("xls") && extension !== "doc") return;
-      void this.loadFile(this.file, { forcePdf: false });
+      void this.renderFilePreview(this.file, { forcePdf: false });
     }, 150);
   }
   async onLoadFile(file) {
@@ -7111,7 +7111,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.file = file;
     this.workbook = null;
     this.selectedSheet = "";
-    await this.loadFile(file, { forcePdf: false });
+    await this.renderFilePreview(file, { forcePdf: false });
   }
   async onUnloadFile(file) {
     await super.onUnloadFile(file);
@@ -7130,7 +7130,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.contentEl.empty();
     this.contentEl.removeClass("lop-view");
   }
-  async loadFile(file, options) {
+  async renderFilePreview(file, options) {
     this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.file = file;
