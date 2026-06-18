@@ -7088,6 +7088,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.workbook = null;
     this.selectedSheet = "";
     this.pdfObjectUrl = null;
+    this.pdfRenderToken = 0;
     this.plugin = plugin;
   }
   getViewType() {
@@ -7103,6 +7104,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     await this.loadFile(file, { forcePdf: false });
   }
   async onUnloadFile() {
+    this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.file = null;
     this.workbook = null;
@@ -7111,11 +7113,13 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.contentEl.removeClass("lop-view");
   }
   async onClose() {
+    this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.contentEl.empty();
     this.contentEl.removeClass("lop-view");
   }
   async loadFile(file, options) {
+    this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.file = file;
     this.contentEl.empty();
@@ -7253,6 +7257,8 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     }
   }
   schedulePdfRender(file, body, status, force) {
+    const token = ++this.pdfRenderToken;
+    const filePath = file.path;
     body.empty();
     const hasCache = !force && this.plugin.hasPdfCache(file);
     body.createDiv({
@@ -7260,10 +7266,16 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
     });
     status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
-    window.setTimeout(() => {
-      if (this.file !== file) return;
+    const run = (attempt) => {
+      if (this.pdfRenderToken !== token) return;
+      if (!this.file || this.file.path !== filePath) return;
+      if (!body.isConnected && attempt < 20) {
+        window.setTimeout(() => run(attempt + 1), 50);
+        return;
+      }
       void this.renderPdf(file, body, status, force);
-    }, 0);
+    };
+    window.setTimeout(() => run(0), 0);
   }
   async renderPdf(file, body, status, force) {
     body.empty();

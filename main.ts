@@ -248,6 +248,7 @@ class LocalOfficePreviewView extends FileView {
   workbook: FastWorkbook | null = null;
   selectedSheet = "";
   pdfObjectUrl: string | null = null;
+  pdfRenderToken = 0;
 
   constructor(leaf: WorkspaceLeaf, plugin: LocalOfficePreviewPlugin) {
     super(leaf);
@@ -270,6 +271,7 @@ class LocalOfficePreviewView extends FileView {
   }
 
   async onUnloadFile() {
+    this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.file = null;
     this.workbook = null;
@@ -279,12 +281,14 @@ class LocalOfficePreviewView extends FileView {
   }
 
   async onClose() {
+    this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.contentEl.empty();
     this.contentEl.removeClass("lop-view");
   }
 
   async loadFile(file: TFile, options: { forcePdf: boolean }) {
+    this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.file = file;
     this.contentEl.empty();
@@ -450,6 +454,8 @@ class LocalOfficePreviewView extends FileView {
   }
 
   schedulePdfRender(file: TFile, body: HTMLElement, status: HTMLElement, force: boolean) {
+    const token = ++this.pdfRenderToken;
+    const filePath = file.path;
     body.empty();
     const hasCache = !force && this.plugin.hasPdfCache(file);
     body.createDiv({
@@ -458,10 +464,19 @@ class LocalOfficePreviewView extends FileView {
     });
     status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
 
-    window.setTimeout(() => {
-      if (this.file !== file) return;
+    const run = (attempt: number) => {
+      if (this.pdfRenderToken !== token) return;
+      if (!this.file || this.file.path !== filePath) return;
+
+      if (!body.isConnected && attempt < 20) {
+        window.setTimeout(() => run(attempt + 1), 50);
+        return;
+      }
+
       void this.renderPdf(file, body, status, force);
-    }, 0);
+    };
+
+    window.setTimeout(() => run(0), 0);
   }
 
   async renderPdf(file: TFile, body: HTMLElement, status: HTMLElement, force: boolean) {
