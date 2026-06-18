@@ -8,6 +8,7 @@ import {
   TFile,
   WorkspaceLeaf
 } from "obsidian";
+import { renderAsync as renderDocxAsync } from "docx-preview";
 import { strFromU8, unzipSync } from "fflate";
 import * as childProcess from "child_process";
 import * as crypto from "crypto";
@@ -21,6 +22,7 @@ const PLUGIN_ID = "local-office-preview";
 const PPT_EXTENSIONS = ["ppt", "pptx", "pps", "ppsx"];
 const EXCEL_EXTENSIONS = ["xls", "xlsx"];
 const WORD_EXTENSIONS = ["doc", "docx"];
+const FAST_WORD_EXTENSIONS = ["docx"];
 const TEXT_EXTENSIONS = ["txt", "log"];
 const ALL_EXTENSIONS = [
   ...PPT_EXTENSIONS,
@@ -304,13 +306,18 @@ class LocalOfficePreviewView extends FileView {
       return;
     }
 
+    if (FAST_WORD_EXTENSIONS.includes(extension)) {
+      await this.renderDocx(file, body, status);
+      return;
+    }
+
     if (PPT_EXTENSIONS.includes(extension) || WORD_EXTENSIONS.includes(extension)) {
       const refreshButton = toolbar.createEl("button", { text: "Refresh PDF" });
       refreshButton.addEventListener("click", () => {
         void this.renderPdf(file, body, status, true);
       });
 
-      await this.renderPdf(file, body, status, options.forcePdf);
+      this.schedulePdfRender(file, body, status, options.forcePdf);
       return;
     }
 
@@ -341,7 +348,7 @@ class LocalOfficePreviewView extends FileView {
     });
 
     if (extension === "xls") {
-      await this.renderPdf(file, body, status, false);
+      this.schedulePdfRender(file, body, status, false);
       return;
     }
 
@@ -419,6 +426,42 @@ class LocalOfficePreviewView extends FileView {
     }
 
     status.setText(`Excel fast preview: ${this.file?.path ?? ""}`);
+  }
+
+  async renderDocx(file: TFile, body: HTMLElement, status: HTMLElement) {
+    body.empty();
+    body.createDiv({ cls: "lop-empty", text: "Loading DOCX preview..." });
+    status.setText(`DOCX fast preview: ${file.path}`);
+
+    try {
+      const buffer = await this.app.vault.readBinary(file);
+      body.empty();
+      const container = body.createDiv({ cls: "lop-docx-preview" });
+      await renderDocxAsync(buffer, container, container, {
+        renderComments: true,
+        ignoreWidth: false,
+        ignoreHeight: false
+      });
+      status.setText(`DOCX fast preview: ${file.path}`);
+    } catch (error) {
+      body.empty();
+      this.renderError(body, status, error);
+    }
+  }
+
+  schedulePdfRender(file: TFile, body: HTMLElement, status: HTMLElement, force: boolean) {
+    body.empty();
+    const hasCache = !force && this.plugin.hasPdfCache(file);
+    body.createDiv({
+      cls: "lop-empty",
+      text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
+    });
+    status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
+
+    window.setTimeout(() => {
+      if (this.file !== file) return;
+      void this.renderPdf(file, body, status, force);
+    }, 0);
   }
 
   async renderPdf(file: TFile, body: HTMLElement, status: HTMLElement, force: boolean) {

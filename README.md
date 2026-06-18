@@ -14,7 +14,8 @@ Supported files:
 - Excel `.xlsx` opens in fast table preview by default.
 - Legacy Excel `.xls` uses PDF preview.
 - PowerPoint opens as a local temporary PDF preview by default.
-- Word opens as a local temporary PDF preview by default.
+- Word `.docx` opens in fast HTML preview by default.
+- Legacy Word `.doc` uses PDF preview.
 - TXT and LOG files open directly as text.
 - Excel also has a PDF preview button for complex workbooks where layout matters.
 
@@ -28,7 +29,7 @@ Generated PDFs are cached in the operating system temp directory, not in the Obs
 - Temporary PDF previews are stored under the system temp directory.
 - Office-to-PDF conversion tries your local LibreOffice installation first. On Windows, it falls back to WPS Office or Microsoft Office COM export.
 
-## Requirement for PPT and Word preview
+## Requirement for PPT, legacy Word, and legacy Excel preview
 
 Install LibreOffice:
 
@@ -47,7 +48,7 @@ If LibreOffice is installed somewhere else, set the full `soffice.exe` path in t
 
 On Windows, WPS Office or Microsoft Office can also be used. No LibreOffice path is required when WPS/Office COM export works.
 
-Excel `.xlsx` fast preview does not require LibreOffice or WPS. Legacy `.xls` preview and Excel PDF preview require LibreOffice, WPS Office, or Microsoft Office.
+Excel `.xlsx` fast preview and Word `.docx` fast preview do not require LibreOffice or WPS. PowerPoint, legacy `.xls`, legacy `.doc`, and Excel PDF preview require LibreOffice, WPS Office, or Microsoft Office.
 
 ## Development
 

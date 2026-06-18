@@ -23,9 +23,15 @@ Use `PDF Preview` when:
 - charts need to be visible
 - formatting is more important than quick data reading
 
-## PPT and Word
+## Word
 
-PPT and Word files are converted locally to temporary PDFs, then shown in Obsidian. The plugin tries LibreOffice first. On Windows, it falls back to WPS Office or Microsoft Office.
+DOCX files open in fast preview mode by default. The plugin renders them directly inside Obsidian without converting them to PDF.
+
+Legacy `.doc` files use PDF preview.
+
+## PPT
+
+PPT and PPTX files are converted locally to temporary PDFs, then shown in Obsidian. The plugin tries LibreOffice first. On Windows, it falls back to WPS Office or Microsoft Office. Converted PDFs are cached outside the vault and reused until the source file changes.
 
 If conversion fails:
 

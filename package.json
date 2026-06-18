@@ -27,6 +27,7 @@
     "typescript": "^5.4.5"
   },
   "dependencies": {
+    "docx-preview": "^0.3.7",
     "fflate": "^0.8.2"
   }
 }
