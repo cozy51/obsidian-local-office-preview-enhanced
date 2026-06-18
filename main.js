@@ -7097,13 +7097,24 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
   getDisplayText() {
     return this.file ? this.file.basename : "Local Office Preview";
   }
+  async onOpen() {
+    await super.onOpen();
+    window.setTimeout(() => {
+      if (!this.file) return;
+      const extension = this.file.extension.toLowerCase();
+      if (!PPT_EXTENSIONS.includes(extension) && !extension.includes("xls") && extension !== "doc") return;
+      void this.loadFile(this.file, { forcePdf: false });
+    }, 150);
+  }
   async onLoadFile(file) {
+    await super.onLoadFile(file);
     this.file = file;
     this.workbook = null;
     this.selectedSheet = "";
     await this.loadFile(file, { forcePdf: false });
   }
-  async onUnloadFile() {
+  async onUnloadFile(file) {
+    await super.onUnloadFile(file);
     this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.file = null;
@@ -7113,6 +7124,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     this.contentEl.removeClass("lop-view");
   }
   async onClose() {
+    await super.onClose();
     this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.contentEl.empty();
@@ -7266,16 +7278,12 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
     });
     status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
-    const run = (attempt) => {
+    const run = () => {
       if (this.pdfRenderToken !== token) return;
       if (!this.file || this.file.path !== filePath) return;
-      if (!body.isConnected && attempt < 20) {
-        window.setTimeout(() => run(attempt + 1), 50);
-        return;
-      }
       void this.renderPdf(file, body, status, force);
     };
-    window.setTimeout(() => run(0), 0);
+    window.setTimeout(run, 100);
   }
   async renderPdf(file, body, status, force) {
     body.empty();

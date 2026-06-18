@@ -263,14 +263,26 @@ class LocalOfficePreviewView extends FileView {
     return this.file ? this.file.basename : "Local Office Preview";
   }
 
+  async onOpen() {
+    await super.onOpen();
+    window.setTimeout(() => {
+      if (!this.file) return;
+      const extension = this.file.extension.toLowerCase();
+      if (!PPT_EXTENSIONS.includes(extension) && !extension.includes("xls") && extension !== "doc") return;
+      void this.loadFile(this.file, { forcePdf: false });
+    }, 150);
+  }
+
   async onLoadFile(file: TFile) {
+    await super.onLoadFile(file);
     this.file = file;
     this.workbook = null;
     this.selectedSheet = "";
     await this.loadFile(file, { forcePdf: false });
   }
 
-  async onUnloadFile() {
+  async onUnloadFile(file: TFile) {
+    await super.onUnloadFile(file);
     this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.file = null;
@@ -281,6 +293,7 @@ class LocalOfficePreviewView extends FileView {
   }
 
   async onClose() {
+    await super.onClose();
     this.pdfRenderToken += 1;
     this.revokePdfObjectUrl();
     this.contentEl.empty();
@@ -464,19 +477,13 @@ class LocalOfficePreviewView extends FileView {
     });
     status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
 
-    const run = (attempt: number) => {
+    const run = () => {
       if (this.pdfRenderToken !== token) return;
       if (!this.file || this.file.path !== filePath) return;
-
-      if (!body.isConnected && attempt < 20) {
-        window.setTimeout(() => run(attempt + 1), 50);
-        return;
-      }
-
       void this.renderPdf(file, body, status, force);
     };
 
-    window.setTimeout(() => run(0), 0);
+    window.setTimeout(run, 100);
   }
 
   async renderPdf(file: TFile, body: HTMLElement, status: HTMLElement, force: boolean) {
