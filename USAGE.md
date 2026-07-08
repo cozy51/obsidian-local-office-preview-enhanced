@@ -48,6 +48,17 @@ C:\Program Files\LibreOffice\program\soffice.exe
 
 TXT and LOG files are displayed directly as plain text.
 
+## Copy text
+
+Use `Copy Text` in the toolbar to copy extractable text from:
+
+- `.txt`, `.log`
+- `.xlsx`
+- `.docx`
+- `.pptx`, `.ppsx`
+
+Preview content is also selectable with the mouse where the underlying viewer supports selection. Legacy `.ppt`, `.doc`, and `.xls` files are previewed through PDF conversion, so copy behavior depends on the generated PDF text layer.
+
 ## GitHub notes
 
 The plugin does not write preview files into your vault. It keeps temporary conversion output in the system temp directory, so your GitHub repository remains clean.

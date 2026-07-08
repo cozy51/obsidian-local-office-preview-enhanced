@@ -18,6 +18,7 @@ Supported files:
 - Legacy Word `.doc` uses PDF preview.
 - TXT and LOG files open directly as text.
 - Excel also has a PDF preview button for complex workbooks where layout matters.
+- `Copy Text` copies extractable text from TXT/LOG, XLSX, DOCX, PPTX, and PPSX without editing the original file.
 
 Generated PDFs are cached in the operating system temp directory, not in the Obsidian vault. Your GitHub repository can keep only the original Office and text files.
 
@@ -89,5 +90,5 @@ Before submitting to the Obsidian community plugin market:
 
 1. Publish this repository publicly on GitHub.
 2. Make sure the release contains `main.js`, `manifest.json`, and `styles.css`.
-3. Tag the release with the same version as `manifest.json`, for example `0.1.0`.
+3. Tag the release with the same version as `manifest.json`, for example `0.2.0`.
 4. Submit a pull request to `obsidianmd/obsidian-releases`.

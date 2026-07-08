@@ -7140,6 +7140,10 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     const toolbar = root.createDiv({ cls: "lop-toolbar" });
     const body = root.createDiv({ cls: "lop-body" });
     const status = toolbar.createDiv({ cls: "lop-status", text: file.path });
+    const copyButton = toolbar.createEl("button", { text: "Copy Text" });
+    copyButton.addEventListener("click", () => {
+      void this.copyFileText(file, copyButton, status);
+    });
     const extension = file.extension.toLowerCase();
     if (TEXT_EXTENSIONS.includes(extension)) {
       await this.renderText(file, body, status);
@@ -7172,6 +7176,47 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     } catch (error) {
       this.renderError(body, status, error);
     }
+  }
+  async copyFileText(file, button, status) {
+    const originalText = button.textContent || "Copy Text";
+    button.textContent = "Copying...";
+    button.disabled = true;
+    try {
+      const text = await this.extractCopyText(file);
+      if (!text.trim()) {
+        new import_obsidian.Notice("No copyable text found.");
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      new import_obsidian.Notice("Copied preview text.");
+      status.setText(`Copied text: ${file.path}`);
+    } catch (error) {
+      const message = getErrorMessage(error);
+      new import_obsidian.Notice(message);
+      status.setText(`Copy failed: ${message}`);
+    } finally {
+      button.textContent = originalText;
+      button.disabled = false;
+    }
+  }
+  async extractCopyText(file) {
+    var _a2;
+    const extension = file.extension.toLowerCase();
+    if (TEXT_EXTENSIONS.includes(extension)) {
+      return this.app.vault.read(file);
+    }
+    if (extension === "xlsx") {
+      const workbook = this.workbook || parseXlsxFast(new Uint8Array(await this.app.vault.readBinary(file)));
+      const sheetName = this.selectedSheet || ((_a2 = workbook.sheets[0]) == null ? void 0 : _a2.name) || "";
+      return workbookToText(workbook, sheetName);
+    }
+    if (extension === "docx") {
+      return extractDocxText(new Uint8Array(await this.app.vault.readBinary(file)));
+    }
+    if (extension === "pptx" || extension === "ppsx") {
+      return extractPptxText(new Uint8Array(await this.app.vault.readBinary(file)));
+    }
+    throw new Error("Copy Text currently supports TXT, LOG, XLSX, DOCX, PPTX, and PPSX. Legacy DOC/XLS/PPT can still be copied from the PDF viewer when text selection is available.");
   }
   async renderExcel(file, toolbar, body, status, extension) {
     var _a2;
@@ -7527,6 +7572,60 @@ function readWorksheetRows(xml, sharedStrings) {
     rows[rowIndex] = row;
   }
   return rows;
+}
+function workbookToText(workbook, selectedSheet) {
+  const sheet = workbook.sheets.find((candidate) => candidate.name === selectedSheet) || workbook.sheets[0];
+  if (!sheet) return "";
+  const lines = [`[${sheet.name}]`];
+  for (const row of sheet.rows) {
+    lines.push(row.map(cleanCellForCopy).join("	"));
+  }
+  return lines.join("\n");
+}
+function extractDocxText(bytes) {
+  const zip = unzipSync(bytes);
+  const docEntries = Object.keys(zip).filter(
+    (key) => key === "word/document.xml" || /^word\/header\d+\.xml$/.test(key) || /^word\/footer\d+\.xml$/.test(key)
+  ).sort((a, b) => {
+    if (a === "word/document.xml") return -1;
+    if (b === "word/document.xml") return 1;
+    return a.localeCompare(b);
+  });
+  const sections = [];
+  for (const entry of docEntries) {
+    sections.push(extractParagraphText(readZipText(zip, entry), "w:p", "w:t"));
+  }
+  return sections.filter(Boolean).join("\n\n");
+}
+function extractPptxText(bytes) {
+  const zip = unzipSync(bytes);
+  const slideEntries = Object.keys(zip).filter((key) => /^ppt\/slides\/slide\d+\.xml$/.test(key)).sort((a, b) => getSlideNumber(a) - getSlideNumber(b));
+  const slides = [];
+  for (const entry of slideEntries) {
+    const slideText = extractParagraphText(readZipText(zip, entry), "a:p", "a:t");
+    if (slideText.trim()) {
+      slides.push(`Slide ${getSlideNumber(entry)}
+${slideText}`);
+    }
+  }
+  return slides.join("\n\n");
+}
+function extractParagraphText(xml, paragraphTag, textTag) {
+  const doc = parseXml(xml);
+  const paragraphs = Array.from(doc.getElementsByTagName(paragraphTag));
+  const lines = [];
+  for (const paragraph of paragraphs) {
+    const text = Array.from(paragraph.getElementsByTagName(textTag)).map((node) => node.textContent || "").join("");
+    if (text.trim()) lines.push(text);
+  }
+  return lines.join("\n");
+}
+function getSlideNumber(pathValue) {
+  const match = pathValue.match(/slide(\d+)\.xml$/);
+  return match ? Number.parseInt(match[1], 10) : 0;
+}
+function cleanCellForCopy(value) {
+  return value.replace(/\r?\n/g, " ").replace(/\t/g, " ").trim();
 }
 function readCellValue(cellEl, sharedStrings) {
   var _a2;

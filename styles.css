@@ -4,6 +4,8 @@
   height: 100%;
   width: 100%;
   min-height: 0;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .lop-toolbar {
@@ -36,6 +38,8 @@
   min-height: 0;
   overflow: auto;
   background: var(--background-primary);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .lop-text {
@@ -49,6 +53,8 @@
   font-size: var(--font-text-size);
   line-height: 1.55;
   color: var(--text-normal);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .lop-pdf {
@@ -66,6 +72,8 @@
   padding: 16px;
   overflow: auto;
   background: var(--background-secondary);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .lop-docx-preview .docx-wrapper {
@@ -100,6 +108,8 @@
   width: max-content;
   min-width: 100%;
   font-size: var(--font-ui-small);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .lop-table th,
