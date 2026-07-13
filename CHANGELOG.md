@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Renamed the settings heading to avoid repeating the plugin name in Obsidian's settings UI.
+
 ## 0.2.1
 
 - Changed DOCX preview to a local text extractor to reduce bundled code and simplify community review.

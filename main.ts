@@ -605,7 +605,7 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl).setName("Local Office Preview").setHeading();
+    new Setting(containerEl).setName("Preview options").setHeading();
 
     new Setting(containerEl)
       .setName("LibreOffice soffice path")
