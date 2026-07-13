@@ -1007,7 +1007,6 @@ var LocalOfficePreviewSettingTab = class extends import_obsidian.PluginSettingTa
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new import_obsidian.Setting(containerEl).setName("Preview options").setHeading();
     new import_obsidian.Setting(containerEl).setName("LibreOffice soffice path").setDesc("Leave empty to auto-detect. Set the full path if PDF conversion fails.").addText(
       (text) => text.setPlaceholder("C:\\Program Files\\LibreOffice\\program\\soffice.exe").setValue(this.plugin.settings.sofficePath).onChange(async (value) => {
         this.plugin.settings.sofficePath = value.trim();

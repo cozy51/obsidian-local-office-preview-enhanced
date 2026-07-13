@@ -605,8 +605,6 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl).setName("Preview options").setHeading();
-
     new Setting(containerEl)
       .setName("LibreOffice soffice path")
       .setDesc("Leave empty to auto-detect. Set the full path if PDF conversion fails.")

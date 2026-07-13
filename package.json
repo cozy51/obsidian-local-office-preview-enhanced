@@ -1,6 +1,6 @@
 {
   "name": "local-office-preview",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Read-only local preview for PPT/PPTX, XLS/XLSX, DOC/DOCX, TXT, and LOG files.",
   "main": "main.js",
   "type": "module",

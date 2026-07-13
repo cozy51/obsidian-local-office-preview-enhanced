@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Removed the redundant settings tab heading to match Obsidian community review guidance.
+
 ## 0.2.2
 
 - Renamed the settings heading to avoid repeating the plugin name in Obsidian's settings UI.
