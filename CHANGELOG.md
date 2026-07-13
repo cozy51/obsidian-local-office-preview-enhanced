@@ -1,10 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+- Changed DOCX preview to a local text extractor to reduce bundled code and simplify community review.
+- Fixed the settings heading to use Obsidian's `Setting#setHeading()` API.
+- Removed unused build dependencies and helper code reported by automated review.
+
 ## 0.2.0
 
 - Added `Copy Text` for extractable text in TXT/LOG, XLSX, DOCX, PPTX, and PPSX files.
 - Made preview content selectable where the underlying renderer supports text selection.
-- Added fast DOCX HTML preview using `docx-preview`.
+- Added fast DOCX preview.
 - Improved PPT/legacy Office PDF preview caching and automatic rendering.
 
 ## 0.1.0

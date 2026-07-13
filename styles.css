@@ -66,24 +66,8 @@
   display: block;
 }
 
-.lop-docx-preview {
-  box-sizing: border-box;
-  min-height: 100%;
-  padding: 16px;
-  overflow: auto;
-  background: var(--background-secondary);
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.lop-docx-preview .docx-wrapper {
-  background: transparent;
-  padding: 0;
-}
-
-.lop-docx-preview .docx {
-  margin: 0 auto 16px auto;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+.lop-docx-text {
+  font-family: var(--font-text);
 }
 
 .lop-empty,

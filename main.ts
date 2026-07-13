@@ -8,7 +8,6 @@ import {
   TFile,
   WorkspaceLeaf
 } from "obsidian";
-import { renderAsync as renderDocxAsync } from "docx-preview";
 import { strFromU8, unzipSync } from "fflate";
 import * as childProcess from "child_process";
 import * as crypto from "crypto";
@@ -49,7 +48,7 @@ export default class LocalOfficePreviewPlugin extends Plugin {
   settings: LocalOfficePreviewSettings;
 
   async onload() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    this.settings = normalizeSettings(await this.loadData());
 
     this.registerView(VIEW_TYPE, (leaf) => new LocalOfficePreviewView(leaf, this));
     this.registerFileExtensions();
@@ -500,18 +499,16 @@ class LocalOfficePreviewView extends FileView {
   async renderDocx(file: TFile, body: HTMLElement, status: HTMLElement) {
     body.empty();
     body.createDiv({ cls: "lop-empty", text: "Loading DOCX preview..." });
-    status.setText(`DOCX fast preview: ${file.path}`);
+    status.setText(`DOCX text preview: ${file.path}`);
 
     try {
-      const buffer = await this.app.vault.readBinary(file);
+      const text = extractDocxText(new Uint8Array(await this.app.vault.readBinary(file)));
       body.empty();
-      const container = body.createDiv({ cls: "lop-docx-preview" });
-      await renderDocxAsync(buffer, container, container, {
-        renderComments: true,
-        ignoreWidth: false,
-        ignoreHeight: false
+      body.createEl("pre", {
+        cls: "lop-text lop-docx-text",
+        text: text || "(No extractable text found.)"
       });
-      status.setText(`DOCX fast preview: ${file.path}`);
+      status.setText(`DOCX text preview: ${file.path}`);
     } catch (error) {
       body.empty();
       this.renderError(body, status, error);
@@ -608,7 +605,7 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: "Local Office Preview" });
+    new Setting(containerEl).setName("Local Office Preview").setHeading();
 
     new Setting(containerEl)
       .setName("LibreOffice soffice path")
@@ -758,12 +755,6 @@ function toPowerShellString(value: string): string {
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function pathToFileUrl(filePath: string): string {
-  let resolved = path.resolve(filePath).replace(/\\/g, "/");
-  if (!resolved.startsWith("/")) resolved = `/${resolved}`;
-  return encodeURI(`file://${resolved}`);
 }
 
 function unique<T>(items: T[]): T[] {
@@ -983,6 +974,32 @@ function columnLabel(index: number): string {
     current = Math.floor((current - 1) / 26);
   }
   return label;
+}
+
+function normalizeSettings(value: unknown): LocalOfficePreviewSettings {
+  const source = isRecord(value) ? value : {};
+  return {
+    sofficePath: typeof source.sofficePath === "string" ? source.sofficePath : DEFAULT_SETTINGS.sofficePath,
+    autoConvertOffice: typeof source.autoConvertOffice === "boolean"
+      ? source.autoConvertOffice
+      : DEFAULT_SETTINGS.autoConvertOffice,
+    maxExcelRows: parsePositiveIntegerValue(source.maxExcelRows, DEFAULT_SETTINGS.maxExcelRows),
+    maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns)
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function parsePositiveIntegerValue(value: unknown, fallback: number): number {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 1) {
+    return Math.floor(value);
+  }
+  if (typeof value === "string") {
+    return parsePositiveInteger(value, fallback);
+  }
+  return fallback;
 }
 
 function parsePositiveInteger(value: string, fallback: number): number {

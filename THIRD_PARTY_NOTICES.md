@@ -4,10 +4,6 @@ Local Office Preview uses the following third-party packages:
 
 ## Runtime Dependencies
 
-- `docx-preview`
-  - License: Apache-2.0
-  - Purpose: Local DOCX preview rendering.
-
 - `fflate`
   - License: MIT
   - Purpose: Local ZIP/XML parsing for XLSX, DOCX, and PPTX text extraction.

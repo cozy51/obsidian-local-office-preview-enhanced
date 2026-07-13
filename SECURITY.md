@@ -6,7 +6,7 @@ Local Office Preview is designed for local, read-only preview.
 
 - Reads supported files from the current Obsidian vault.
 - Parses Excel `.xlsx` workbooks locally with a lightweight read-only XML parser for fast preview.
-- Renders Word `.docx` locally with `docx-preview`.
+- Extracts Word `.docx` text locally from the document XML for fast preview and copying.
 - Runs local LibreOffice `soffice` for PPT, legacy Word, legacy Excel, and optional Excel PDF previews.
 - On Windows, can use local WPS Office or Microsoft Office COM automation as a fallback PDF exporter.
 - Writes temporary generated PDFs to the operating system temp directory.
