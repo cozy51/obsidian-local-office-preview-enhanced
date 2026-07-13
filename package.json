@@ -1,7 +1,7 @@
 {
   "name": "local-office-preview",
   "version": "0.2.0",
-  "description": "Read-only local preview for PowerPoint, Excel, Word, and text files in Obsidian.",
+  "description": "Read-only local preview for PPT/PPTX, XLS/XLSX, DOC/DOCX, TXT, and LOG files.",
   "main": "main.js",
   "type": "module",
   "scripts": {

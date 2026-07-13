@@ -21,7 +21,7 @@ Local Office Preview
 ## Description
 
 ```text
-Read-only local preview for PowerPoint, Excel, Word, and text files in Obsidian.
+Read-only local preview for PPT/PPTX, XLS/XLSX, DOC/DOCX, TXT, and LOG files.
 ```
 
 ## Author

@@ -1,6 +1,6 @@
 # Local Office Preview
 
-Local Office Preview is a desktop-only, read-only Obsidian plugin for previewing Office and text files without creating duplicate preview files in your vault.
+Local Office Preview is a desktop-only, read-only Obsidian plugin for previewing PPT/PPTX, XLS/XLSX, DOC/DOCX, TXT, and LOG files without creating duplicate preview files in your vault.
 
 Supported files:
 

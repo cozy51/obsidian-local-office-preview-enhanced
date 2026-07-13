@@ -3,8 +3,8 @@
   "name": "Local Office Preview",
   "version": "0.2.0",
   "minAppVersion": "1.5.0",
-  "description": "Read-only local preview for PowerPoint, Excel, Word, and text files in Obsidian.",
+  "description": "Read-only local preview for PPT/PPTX, XLS/XLSX, DOC/DOCX, TXT, and LOG files.",
   "author": "tndgyq",
-  "authorUrl": "",
+  "authorUrl": "https://github.com/tndgyq",
   "isDesktopOnly": true
 }
