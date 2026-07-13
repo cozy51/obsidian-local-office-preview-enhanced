@@ -91,4 +91,6 @@ Before submitting to the Obsidian community plugin market:
 1. Publish this repository publicly on GitHub.
 2. Make sure the release contains `main.js`, `manifest.json`, and `styles.css`.
 3. Tag the release with the same version as `manifest.json`, for example `0.2.0`.
-4. Submit a pull request to `obsidianmd/obsidian-releases`.
+4. Submit the plugin through the Obsidian Community directory at `https://community.obsidian.md/plugins`.
+
+Obsidian uses the repository `manifest.json` and `README.md` for plugin details, but downloads installable files from GitHub releases. The GitHub release tag must match the version in `manifest.json`.
