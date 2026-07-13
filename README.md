@@ -30,6 +30,8 @@ Generated PDFs are cached in the operating system temp directory, not in the Obs
 - Temporary PDF previews are stored under the system temp directory.
 - Office-to-PDF conversion tries your local LibreOffice installation first. On Windows, it falls back to WPS Office or Microsoft Office COM export.
 
+See `THIRD_PARTY_NOTICES.md` for dependency license notes.
+
 ## Requirement for PPT, legacy Word, and legacy Excel preview
 
 Install LibreOffice:
