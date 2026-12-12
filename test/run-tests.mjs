@@ -909,6 +909,13 @@ await test("日本語表示: 「自動」は Obsidian の言語設定(ja / en)�
   assert(autoEn.commands.some((c) => c.name === "Refresh current preview"), "auto -> English when Obsidian is English");
   autoEn.unload();
   window.localStorage.removeItem("language");
+  // Obsidian 1.12 with a Japanese OS and no language chosen: nothing in localStorage,
+  // getLanguage() returns "ja" (the reported bug).
+  globalThis.__stubOsLanguage = "ja-JP";
+  const autoOs = await loadPlugin(new obsidian.App(vault), { language: "auto" });
+  assert(autoOs.commands.some((c) => c.name === "現在のプレビューを更新"), "auto -> Japanese when Obsidian follows a Japanese OS");
+  autoOs.unload();
+  globalThis.__stubOsLanguage = undefined;
   // An explicit choice wins over Obsidian's language.
   window.localStorage.setItem("language", "ja");
   const forcedEn = await loadPlugin(new obsidian.App(vault), { language: "en" });

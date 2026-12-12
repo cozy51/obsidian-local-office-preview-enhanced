@@ -6,6 +6,16 @@ import * as path from "path";
 
 export const notices = [];
 
+// Mirrors Obsidian 1.12's getLanguage(): an explicitly chosen language is stored in
+// localStorage; otherwise the OS language (navigator.language) is used. Tests set
+// globalThis.__stubOsLanguage to simulate the OS language.
+export function getLanguage() {
+  const stored = window.localStorage.getItem("language");
+  if (stored) return stored;
+  const os = globalThis.__stubOsLanguage || "en-US";
+  return os.split("-")[0];
+}
+
 export class Notice {
   constructor(message) {
     notices.push(String(message));

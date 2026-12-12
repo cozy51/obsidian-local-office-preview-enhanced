@@ -77,7 +77,7 @@ Obsidian では 1 つの拡張子を 1 つのプラグインしか登録でき�
 
 | 設定 | 説明 | 既定値 |
 | --- | --- | --- |
-| Language / 表示言語 | 表示言語。「自動」は Obsidian の言語設定に合わせます。変更すると設定画面と開いているプレビューにすぐ反映されます（コマンド名は Obsidian の再起動後に反映）。 | 自動 |
+| Language / 表示言語 | 表示言語。「自動」は Obsidian の表示言語に合わせます（Obsidian 1.8.0 以降は Obsidian の `getLanguage()` で判定。言語を選んでいない場合に OS の言語で表示されているときも同じ言語になります）。変更すると設定画面と開いているプレビューにすぐ反映されます（コマンド名は Obsidian の再起動後に反映）。 | 自動 |
 | LibreOffice soffice path | `soffice` / `soffice.exe` のフルパス。空欄なら自動検出します。PDF 変換に失敗する場合に設定してください。 | 空欄 |
 | Excel fast preview row limit | 高速プレビューで表示する最大行数 | 300 |
 | Excel fast preview column limit | 高速プレビューで表示する最大列数 | 80 |
