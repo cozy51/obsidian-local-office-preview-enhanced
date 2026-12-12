@@ -169,10 +169,15 @@ export class OfficeEmbed extends Component {
     this.containerEl.addClass("local-office-embed-container", "interactive-child");
     this.rootEl = this.containerEl.createDiv({ cls: "local-office-embed" });
     this.rootEl.setAttr("data-extension", file.extension);
+    const app = getEmbedAppType(file.extension);
+    this.rootEl.setAttr("data-app", app);
 
     const header = this.rootEl.createDiv({ cls: "local-office-embed-header" });
     this.toggleButton = this.button(header, "▾", t("embedCollapse"), () => this.setCollapsed(!this.collapsed));
     this.toggleButton.addClass("local-office-embed-toggle");
+    // Coloured badge (Excel green / Word blue / PowerPoint orange) so Office embeds are easy
+    // to tell apart from PDF embeds.
+    header.createSpan({ cls: "local-office-embed-badge", text: APP_LABELS[app] });
     const title = header.createDiv({ cls: "local-office-embed-title", text: file.name });
     title.setAttr("title", file.path);
 
@@ -616,6 +621,23 @@ export class OfficeEmbed extends Component {
     });
     return button;
   }
+}
+
+export type EmbedAppType = "excel" | "word" | "powerpoint" | "office";
+
+const APP_LABELS: Record<EmbedAppType, string> = {
+  excel: "Excel",
+  word: "Word",
+  powerpoint: "PowerPoint",
+  office: "Office"
+};
+
+export function getEmbedAppType(extension: string): EmbedAppType {
+  const ext = extension.toLowerCase();
+  if (ext === "xlsx" || ext === "xlsm" || ext === "xls") return "excel";
+  if (ext === "docx" || ext === "doc") return "word";
+  if (ext === "pptx" || ext === "ppt" || ext === "ppsx" || ext === "pps") return "powerpoint";
+  return "office";
 }
 
 function clampHeight(value: number): number {

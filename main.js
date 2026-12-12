@@ -1249,9 +1249,12 @@ var OfficeEmbed = class extends import_obsidian.Component {
     this.containerEl.addClass("local-office-embed-container", "interactive-child");
     this.rootEl = this.containerEl.createDiv({ cls: "local-office-embed" });
     this.rootEl.setAttr("data-extension", file.extension);
+    const app = getEmbedAppType(file.extension);
+    this.rootEl.setAttr("data-app", app);
     const header = this.rootEl.createDiv({ cls: "local-office-embed-header" });
     this.toggleButton = this.button(header, "\u25BE", t("embedCollapse"), () => this.setCollapsed(!this.collapsed));
     this.toggleButton.addClass("local-office-embed-toggle");
+    header.createSpan({ cls: "local-office-embed-badge", text: APP_LABELS[app] });
     const title = header.createDiv({ cls: "local-office-embed-title", text: file.name });
     title.setAttr("title", file.path);
     const nav = header.createDiv({ cls: "local-office-embed-nav" });
@@ -1660,6 +1663,19 @@ var OfficeEmbed = class extends import_obsidian.Component {
     return button;
   }
 };
+var APP_LABELS = {
+  excel: "Excel",
+  word: "Word",
+  powerpoint: "PowerPoint",
+  office: "Office"
+};
+function getEmbedAppType(extension) {
+  const ext = extension.toLowerCase();
+  if (ext === "xlsx" || ext === "xlsm" || ext === "xls") return "excel";
+  if (ext === "docx" || ext === "doc") return "word";
+  if (ext === "pptx" || ext === "ppt" || ext === "ppsx" || ext === "pps") return "powerpoint";
+  return "office";
+}
 function clampHeight(value) {
   if (!Number.isFinite(value) || value <= 0) return 500;
   return Math.min(MAX_EMBED_HEIGHT, Math.max(MIN_EMBED_HEIGHT, Math.round(value)));

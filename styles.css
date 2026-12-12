@@ -125,7 +125,9 @@
 
 /* Inline previews of embedded Office files (![[file.xlsx]]) */
 .local-office-embed {
+  --lope-accent: var(--interactive-accent);
   border: 1px solid var(--background-modifier-border);
+  border-left: 4px solid var(--lope-accent);
   border-radius: var(--radius-m, 6px);
   background: var(--background-primary);
   overflow: hidden;
@@ -138,9 +140,34 @@
   align-items: center;
   gap: 6px;
   padding: 4px 6px;
-  border-bottom: 1px solid var(--background-modifier-border);
+  border-bottom: 2px solid var(--lope-accent);
   background: var(--background-secondary);
+  background: color-mix(in srgb, var(--lope-accent) 16%, var(--background-secondary));
   font-size: var(--font-ui-smaller);
+}
+
+/* Per-application colours (Office brand colours) */
+.local-office-embed[data-app="excel"] {
+  --lope-accent: #217346;
+}
+
+.local-office-embed[data-app="word"] {
+  --lope-accent: #2b579a;
+}
+
+.local-office-embed[data-app="powerpoint"] {
+  --lope-accent: #c43e1c;
+}
+
+.local-office-embed-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--lope-accent);
+  color: #fff;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold, 600);
+  line-height: 1.6;
 }
 
 .local-office-embed.is-collapsed .local-office-embed-header {
