@@ -1,0 +1,266 @@
+// Minimal stand-in for the "obsidian" module, used only by the automated tests.
+// It mimics the parts of the API the plugin uses, including Obsidian's behaviour of
+// lower-casing TFile.extension and throwing when an extension is registered twice.
+import * as fs from "fs";
+import * as path from "path";
+
+export const notices = [];
+
+export class Notice {
+  constructor(message) {
+    notices.push(String(message));
+  }
+}
+
+export class TFile {
+  constructor(vaultPath) {
+    this.path = vaultPath;
+    this.name = vaultPath.split("/").pop();
+    const dot = this.name.lastIndexOf(".");
+    this.basename = dot > 0 ? this.name.slice(0, dot) : this.name;
+    // Same rule as Obsidian's internal extension helper (lower-cased).
+    this.extension = dot > 0 && dot < this.name.length - 1 ? this.name.slice(dot + 1).toLowerCase() : "";
+  }
+}
+
+export class ViewRegistry {
+  constructor() {
+    this.viewByType = {};
+    this.typeByExtension = {};
+  }
+
+  registerView(type, creator) {
+    if (this.viewByType[type]) throw new Error(`Attempting to register an existing view type "${type}"`);
+    this.viewByType[type] = creator;
+  }
+
+  registerExtensions(extensions, type) {
+    for (const extension of extensions) {
+      if (Object.prototype.hasOwnProperty.call(this.typeByExtension, extension)) {
+        throw new Error(`Attempting to register an existing file extension "${extension}"`);
+      }
+    }
+    for (const extension of extensions) this.typeByExtension[extension] = type;
+  }
+
+  unregisterExtensions(extensions) {
+    for (const extension of extensions) delete this.typeByExtension[extension];
+  }
+
+  unregisterView(type) {
+    delete this.viewByType[type];
+  }
+
+  getTypeByExtension(extension) {
+    return this.typeByExtension[extension];
+  }
+
+  isExtensionRegistered(extension) {
+    return Object.prototype.hasOwnProperty.call(this.typeByExtension, extension);
+  }
+}
+
+export class App {
+  constructor(basePath) {
+    this.viewRegistry = new ViewRegistry();
+    this.readCalls = [];
+    const app = this;
+    this.vault = {
+      adapter: {
+        getBasePath: () => basePath,
+        getFullPath: (vaultPath) => path.join(basePath, vaultPath)
+      },
+      // Hooks so tests can simulate slow or failing (cloud) reads.
+      readOverride: null,
+      async read(file) {
+        app.readCalls.push(file.path);
+        if (this.readOverride) return this.readOverride(file, "text");
+        return fs.promises.readFile(path.join(basePath, file.path), "utf8");
+      },
+      async readBinary(file) {
+        app.readCalls.push(file.path);
+        if (this.readOverride) return this.readOverride(file, "binary");
+        const data = await fs.promises.readFile(path.join(basePath, file.path));
+        return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+      },
+      getAbstractFileByPath(vaultPath) {
+        return fs.existsSync(path.join(basePath, vaultPath)) ? new TFile(vaultPath) : null;
+      }
+    };
+    this.workspace = {
+      getActiveViewOfType: () => null
+    };
+  }
+}
+
+export class Component {
+  constructor() {
+    this._cleanups = [];
+  }
+
+  register(cb) {
+    this._cleanups.push(cb);
+  }
+
+  unload() {
+    for (const cb of this._cleanups.splice(0)) cb();
+  }
+}
+
+export class Plugin extends Component {
+  constructor(app, manifest) {
+    super();
+    this.app = app;
+    this.manifest = manifest;
+    this.commands = [];
+    this.settingTabs = [];
+    this._data = null;
+    this._registeredExtensions = [];
+    this._registeredViews = [];
+  }
+
+  async loadData() {
+    return this._data;
+  }
+
+  async saveData(data) {
+    this._data = JSON.parse(JSON.stringify(data));
+  }
+
+  registerView(type, creator) {
+    this.app.viewRegistry.registerView(type, creator);
+    this._registeredViews.push(type);
+  }
+
+  registerExtensions(extensions, type) {
+    this.app.viewRegistry.registerExtensions(extensions, type);
+    this._registeredExtensions.push(...extensions);
+  }
+
+  addCommand(command) {
+    this.commands.push(command);
+    return command;
+  }
+
+  addSettingTab(tab) {
+    this.settingTabs.push(tab);
+  }
+
+  // Mirrors Obsidian: unloading a plugin removes its views and extensions.
+  unload() {
+    super.unload();
+    this.app.viewRegistry.unregisterExtensions(this._registeredExtensions.splice(0));
+    for (const type of this._registeredViews.splice(0)) this.app.viewRegistry.unregisterView(type);
+    if (typeof this.onunload === "function") this.onunload();
+  }
+}
+
+export class WorkspaceLeaf {
+  constructor(app) {
+    this.app = app;
+  }
+}
+
+export class FileView extends Component {
+  constructor(leaf) {
+    super();
+    this.leaf = leaf;
+    this.app = leaf.app;
+    this.containerEl = document.createElement("div");
+    this.contentEl = this.containerEl.createDiv({ cls: "view-content" });
+    this.file = null;
+  }
+
+  async onOpen() {}
+
+  async onClose() {}
+
+  async onLoadFile() {}
+
+  async onUnloadFile() {}
+}
+
+export class PluginSettingTab {
+  constructor(app, plugin) {
+    this.app = app;
+    this.plugin = plugin;
+    this.containerEl = document.createElement("div");
+  }
+}
+
+export class Setting {
+  constructor(containerEl) {
+    this.settingEl = containerEl.createDiv({ cls: "setting-item" });
+    this.nameEl = this.settingEl.createDiv({ cls: "setting-item-name" });
+    this.descEl = this.settingEl.createDiv({ cls: "setting-item-description" });
+  }
+
+  setName(name) {
+    this.nameEl.setText(name);
+    return this;
+  }
+
+  setDesc(desc) {
+    this.descEl.setText(desc);
+    return this;
+  }
+
+  setHeading() {
+    return this;
+  }
+
+  addText(cb) {
+    const input = this.settingEl.createEl("input");
+    const component = {
+      inputEl: input,
+      setPlaceholder(value) {
+        input.placeholder = value;
+        return component;
+      },
+      setValue(value) {
+        input.value = value;
+        return component;
+      },
+      onChange(handler) {
+        input.addEventListener("input", () => handler(input.value));
+        return component;
+      }
+    };
+    cb(component);
+    return this;
+  }
+}
+
+/** Adds the HTMLElement helpers Obsidian provides (createDiv, createEl, empty, ...). */
+export function installDomHelpers(window) {
+  const proto = window.HTMLElement.prototype;
+  proto.createEl = function createEl(tag, options = {}) {
+    const el = this.ownerDocument.createElement(tag);
+    if (options.cls) el.className = Array.isArray(options.cls) ? options.cls.join(" ") : options.cls;
+    if (options.text !== undefined) el.textContent = options.text;
+    if (options.value !== undefined) el.value = options.value;
+    if (options.attr) {
+      for (const [key, value] of Object.entries(options.attr)) el.setAttribute(key, String(value));
+    }
+    this.appendChild(el);
+    return el;
+  };
+  proto.createDiv = function createDiv(options = {}) {
+    return this.createEl("div", options);
+  };
+  proto.empty = function empty() {
+    while (this.firstChild) this.removeChild(this.firstChild);
+  };
+  proto.setText = function setText(text) {
+    this.textContent = text;
+  };
+  proto.addClass = function addClass(...classes) {
+    this.classList.add(...classes);
+  };
+  proto.removeClass = function removeClass(...classes) {
+    this.classList.remove(...classes);
+  };
+  proto.setAttr = function setAttr(key, value) {
+    this.setAttribute(key, String(value));
+  };
+}

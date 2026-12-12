@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$pluginDir = Join-Path $VaultPath ".obsidian\plugins\local-office-preview"
+$pluginDir = Join-Path $VaultPath ".obsidian\plugins\local-office-preview-enhanced"
 
 $requiredFiles = @(
   "main.js",
@@ -27,4 +27,4 @@ foreach ($file in $requiredFiles) {
   Copy-Item -Path (Join-Path $projectRoot $file) -Destination (Join-Path $pluginDir $file) -Force
 }
 
-Write-Host "Installed Local Office Preview to $pluginDir"
+Write-Host "Installed Local Office Preview Enhanced to $pluginDir"

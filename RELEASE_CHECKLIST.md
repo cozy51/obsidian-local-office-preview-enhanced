@@ -14,6 +14,7 @@ Use this checklist before each GitHub release.
    ```powershell
    npm install
    npm run build
+   npm test
    npm audit
    ```
 
