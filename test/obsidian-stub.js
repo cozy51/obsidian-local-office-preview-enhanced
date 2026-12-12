@@ -87,8 +87,11 @@ export class App {
         return fs.existsSync(path.join(basePath, vaultPath)) ? new TFile(vaultPath) : null;
       }
     };
+    // Views opened by the tests register themselves here (see openFile in run-tests.mjs).
+    this.openLeaves = [];
     this.workspace = {
-      getActiveViewOfType: () => null
+      getActiveViewOfType: () => null,
+      getLeavesOfType: (type) => app.openLeaves.filter((leaf) => leaf.view && leaf.view.getViewType() === type)
     };
   }
 }
@@ -165,6 +168,7 @@ export class FileView extends Component {
   constructor(leaf) {
     super();
     this.leaf = leaf;
+    leaf.view = this;
     this.app = leaf.app;
     this.containerEl = document.createElement("div");
     this.contentEl = this.containerEl.createDiv({ cls: "view-content" });
@@ -206,6 +210,27 @@ export class Setting {
   }
 
   setHeading() {
+    return this;
+  }
+
+  addDropdown(cb) {
+    const select = this.settingEl.createEl("select");
+    const component = {
+      selectEl: select,
+      addOption(value, label) {
+        select.createEl("option", { value, text: label });
+        return component;
+      },
+      setValue(value) {
+        select.value = value;
+        return component;
+      },
+      onChange(handler) {
+        select.addEventListener("change", () => handler(select.value));
+        return component;
+      }
+    };
+    cb(component);
     return this;
   }
 

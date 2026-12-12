@@ -39,7 +39,8 @@ const hasSoffice = (() => {
 console.log(`Work directory: ${work}`);
 execFileSync("python3", [path.join(here, "fixtures", "generate_fixtures.py"), vault], { stdio: "inherit" });
 
-const dom = new JSDOM("<!doctype html><html><body></body></html>");
+// A real URL so window.localStorage works (Obsidian keeps its display language there).
+const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://obsidian.test/" });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.DOMParser = dom.window.DOMParser;
@@ -143,7 +144,9 @@ async function openFile(app, vaultPath) {
   const file = new obsidian.TFile(vaultPath);
   const type = app.viewRegistry.getTypeByExtension(file.extension);
   assert(type === VIEW_TYPE, `.${file.extension} should open in ${VIEW_TYPE}, got ${type}`);
-  const view = app.viewRegistry.viewByType[type](new obsidian.WorkspaceLeaf(app));
+  const leaf = new obsidian.WorkspaceLeaf(app);
+  const view = app.viewRegistry.viewByType[type](leaf);
+  app.openLeaves.push(leaf);
   document.body.appendChild(view.containerEl);
   await view.onOpen();
   // Obsidian does not await onLoadFile before showing the view; neither do we.
@@ -155,6 +158,10 @@ async function closeView(view) {
   if (view.file) await view.onUnloadFile(view.file);
   await view.onClose();
   view.containerEl.remove();
+  for (const appLeaves of [view.app.openLeaves]) {
+    const index = appLeaves.indexOf(view.leaf);
+    if (index >= 0) appLeaves.splice(index, 1);
+  }
 }
 
 const text = (el, selector) => Array.from(el.querySelectorAll(selector)).map((node) => node.textContent);
@@ -739,6 +746,7 @@ await test("設定: 既存3項目の表示と保存", async () => {
   tab.display();
   const names = text(tab.containerEl, ".setting-item-name");
   assert(JSON.stringify(names) === JSON.stringify([
+    "Language",
     "LibreOffice soffice path",
     "Excel fast preview row limit",
     "Excel fast preview column limit"
@@ -823,6 +831,93 @@ await test("オリジナル版と同時有効化: 重複拡張子は警告ログ
   const warnings = logs.slice(before).filter((l) => l.level === "warn" && l.text.includes("Could not register"));
   assert(warnings.length === 10, `10 conflict warnings, got ${warnings.length}`);
   enhanced.unload();
+});
+
+// --- Japanese display ---------------------------------------------------------------
+await test("日本語表示: 設定で「日本語」を選ぶと設定画面と開いているプレビューが日本語になる", async () => {
+  const jaApp = new obsidian.App(vault);
+  const jaPlugin = await loadPlugin(jaApp);
+  const { view, el, loading } = await openFile(jaApp, "multi-sheet.xlsm");
+  await loading;
+  await expectWorkbook(el, "before switch");
+  assert(button(el, "Copy Text"), "English before switching");
+
+  const tab = jaPlugin.settingTabs[0];
+  tab.display();
+  const languageSelect = tab.containerEl.querySelector("select");
+  assert(JSON.stringify(Array.from(languageSelect.options).map((o) => o.value)) === JSON.stringify(["auto", "en", "ja"]), "language options");
+  languageSelect.value = "ja";
+  languageSelect.dispatchEvent(new dom.window.Event("change"));
+  await sleep(20);
+  assert(jaPlugin._data.language === "ja", "language saved");
+  const names = text(tab.containerEl, ".setting-item-name");
+  assert(JSON.stringify(names) === JSON.stringify([
+    "表示言語",
+    "LibreOffice soffice のパス",
+    "Excel 高速プレビューの最大行数",
+    "Excel 高速プレビューの最大列数"
+  ]), `settings: ${names}`);
+  assert(tab.containerEl.textContent.includes("このプラグインは閲覧専用で"), "footer in Japanese");
+
+  // The open preview is re-rendered in Japanese.
+  await waitFor(() => button(el, "テキストをコピー"), 5000, "Japanese toolbar");
+  await expectWorkbook(el, "after switch");
+  assert(button(el, "PDFプレビュー"), "PDF button in Japanese");
+  assert(el.querySelector(".lop-sheet-info").textContent === "Sheet1 · 10 行中 10 行を表示 · 6 列", el.querySelector(".lop-sheet-info").textContent);
+  assert(el.querySelector(".lop-status").textContent.startsWith("Excel 高速プレビュー:"), "status in Japanese");
+  await closeView(view);
+
+  // Error messages and remedies are Japanese as well.
+  const broken = await openFile(jaApp, "broken/encrypted.xlsm");
+  await broken.loading;
+  const error = await waitFor(() => broken.el.querySelector(".lop-error"), 5000, "error");
+  assert(error.textContent.includes("プレビューに失敗しました。"), error.textContent);
+  assert(error.textContent.includes("パスワードで保護"), error.textContent);
+  assert(button(broken.el, "再試行"), "retry button in Japanese");
+  await closeView(broken.view);
+
+  jaPlugin.fileReadSlowMs = 50;
+  jaPlugin.fileReadTimeoutMs = 300;
+  jaApp.vault.readOverride = () => new Promise(() => {});
+  const cloud = await openFile(jaApp, "OneDrive - Contoso/Docs/cloud.xlsm");
+  await waitFor(() => cloud.el.textContent.includes("ファイルが利用可能になるのを待っています"), 3000, "Japanese waiting message");
+  await cloud.loading;
+  const timeout = await waitFor(() => cloud.el.querySelector(".lop-error"), 3000, "timeout");
+  assert(timeout.textContent.includes("秒以内にファイルの読み込みが完了しませんでした"), timeout.textContent);
+  assert(timeout.textContent.includes("このデバイス上に常に保持する"), timeout.textContent);
+  jaApp.vault.readOverride = null;
+  await closeView(cloud.view);
+
+  // Restart: the saved language applies, including command names.
+  const saved = jaPlugin._data;
+  jaPlugin.unload();
+  const restarted = await loadPlugin(new obsidian.App(vault), saved);
+  const commandNames = restarted.commands.map((c) => c.name);
+  assert(commandNames.includes("現在のプレビューを更新") && commandNames.includes("一時PDFキャッシュを削除"), commandNames.join(","));
+  restarted.unload();
+});
+
+await test("日本語表示: 「自動」は Obsidian の言語設定(ja / en)に従う", async () => {
+  window.localStorage.setItem("language", "ja");
+  const autoJa = await loadPlugin(new obsidian.App(vault), { language: "auto" });
+  assert(autoJa.commands.some((c) => c.name === "現在のプレビューを更新"), "auto -> Japanese when Obsidian is Japanese");
+  autoJa.settingTabs[0].display();
+  assert(text(autoJa.settingTabs[0].containerEl, ".setting-item-name")[0] === "表示言語", "settings in Japanese");
+  autoJa.unload();
+  window.localStorage.setItem("language", "en");
+  const autoEn = await loadPlugin(new obsidian.App(vault), { language: "auto" });
+  assert(autoEn.commands.some((c) => c.name === "Refresh current preview"), "auto -> English when Obsidian is English");
+  autoEn.unload();
+  window.localStorage.removeItem("language");
+  // An explicit choice wins over Obsidian's language.
+  window.localStorage.setItem("language", "ja");
+  const forcedEn = await loadPlugin(new obsidian.App(vault), { language: "en" });
+  assert(forcedEn.commands.some((c) => c.name === "Refresh current preview"), "explicit English");
+  forcedEn.unload();
+  window.localStorage.removeItem("language");
+  // Back to the default (English in this environment) for any later test.
+  const reset = await loadPlugin(new obsidian.App(vault));
+  reset.unload();
 });
 
 await test("安全性: テスト全体を通して Vault 内の元ファイルが一切変更されていない", async () => {
