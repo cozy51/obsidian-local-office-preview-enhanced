@@ -522,6 +522,7 @@ var path = __toESM(require("path"), 1);
 var url = __toESM(require("url"), 1);
 
 // i18n.ts
+var obsidian = __toESM(require("obsidian"), 1);
 var en = {
   // Commands and notices
   commandRefresh: "Refresh current preview",
@@ -695,13 +696,24 @@ var ja = {
 };
 var MESSAGES = { en, ja };
 var currentLocale = "en";
-function detectObsidianLocale() {
+function getObsidianLanguage() {
+  const api = obsidian;
   try {
-    const language = window.localStorage.getItem("language") || "";
-    return language.toLowerCase().startsWith("ja") ? "ja" : "en";
+    if (typeof api.getLanguage === "function") {
+      const language = api.getLanguage();
+      if (typeof language === "string" && language) return language;
+    }
+  } catch (error) {
+    console.warn("[local-office-preview-enhanced] getLanguage() failed; falling back to localStorage.", error);
+  }
+  try {
+    return window.localStorage.getItem("language") || "en";
   } catch (e) {
     return "en";
   }
+}
+function detectObsidianLocale() {
+  return getObsidianLanguage().toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 function setLanguage(setting) {
   currentLocale = setting === "auto" ? detectObsidianLocale() : setting;

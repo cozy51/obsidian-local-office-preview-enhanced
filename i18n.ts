@@ -1,6 +1,8 @@
 // UI messages for Local Office Preview Enhanced (English / Japanese).
 // Placeholders are written as {name} and filled by t().
 
+import * as obsidian from "obsidian";
+
 export type LanguageSetting = "auto" | "en" | "ja";
 export type Locale = "en" | "ja";
 
@@ -195,14 +197,33 @@ const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, ja };
 
 let currentLocale: Locale = "en";
 
-/** Reads Obsidian's display language ("ja", "en", ...). Obsidian stores it in localStorage. */
-function detectObsidianLocale(): Locale {
+/**
+ * Returns Obsidian's display language ("ja", "en", ...).
+ *
+ * Obsidian 1.8.0+ exposes getLanguage(). It must be preferred: recent versions (e.g. 1.12)
+ * follow the OS language when the user never picked one, and then nothing is stored in
+ * localStorage. Older versions store an explicitly chosen language in localStorage under
+ * "language" and otherwise use English.
+ */
+export function getObsidianLanguage(): string {
+  const api = obsidian as unknown as { getLanguage?: () => string };
   try {
-    const language = window.localStorage.getItem("language") || "";
-    return language.toLowerCase().startsWith("ja") ? "ja" : "en";
+    if (typeof api.getLanguage === "function") {
+      const language = api.getLanguage();
+      if (typeof language === "string" && language) return language;
+    }
+  } catch (error) {
+    console.warn("[local-office-preview-enhanced] getLanguage() failed; falling back to localStorage.", error);
+  }
+  try {
+    return window.localStorage.getItem("language") || "en";
   } catch {
     return "en";
   }
+}
+
+function detectObsidianLocale(): Locale {
+  return getObsidianLanguage().toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 
 export function setLanguage(setting: LanguageSetting): Locale {

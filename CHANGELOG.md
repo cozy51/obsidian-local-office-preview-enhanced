@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+### Fixed
+- 表示言語「自動」で、Obsidian を日本語で使っていても英語になる場合がある問題を修正。新しい Obsidian（1.12 で確認）は言語を明示的に選んでいないと OS の言語に従い、その場合 localStorage に言語が保存されないため。Obsidian の `getLanguage()` API（1.8.0 以降）で判定し、古いバージョンでは従来どおり localStorage を参照する。
+
 ## 1.1.0
 
 ### Added
