@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 import { JSDOM } from "jsdom";
 import { strToU8, zipSync } from "fflate";
+import { runOfficeEmbedTests } from "./office-embed-tests.mjs";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -62,7 +63,8 @@ await esbuild.build({
   alias: { obsidian: path.join(here, "obsidian-stub.js") },
   logLevel: "warning"
 });
-const { LocalOfficePreviewPlugin, obsidian } = require(bundlePath);
+const LOPE = require(bundlePath);
+const { LocalOfficePreviewPlugin, obsidian } = LOPE;
 obsidian.installDomHelpers(dom.window);
 
 // Capture plugin logs so tests can assert that causes are logged.
@@ -275,8 +277,7 @@ await test("ふりがな(rPh)を含む共有文字列は本文のみ表示", asy
 
 // jsdom's XML parser is far slower than Chromium's, so the large-file test drives the same
 // plugin view inside real Chromium (the engine Obsidian/Electron uses) through Playwright.
-async function openInChromium(vaultPath, settle = "table") {
-  const { chromium } = require(require.resolve("playwright", { paths: [process.cwd(), "/opt/node-tools/node_modules"] }));
+async function buildBrowserBundle() {
   const browserBundle = path.join(work, "plugin.browser.js");
   const shim = path.join(here, "node-shim.js");
   await esbuild.build({
@@ -291,9 +292,22 @@ async function openInChromium(vaultPath, settle = "table") {
     define: { "process.env": "{}", "process.platform": JSON.stringify("linux"), "process.pid": "1" },
     logLevel: "error"
   });
+  return browserBundle;
+}
+
+async function withChromium(fn) {
+  const { chromium } = require(require.resolve("playwright", { paths: [process.cwd(), "/opt/node-tools/node_modules"] }));
+  const browserBundle = await buildBrowserBundle();
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage();
+    return await fn(await browser.newPage(), browserBundle);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function openInChromium(vaultPath, settle = "table") {
+  return withChromium(async (page, browserBundle) => {
     await page.route("http://lope.test/**", (route) => {
       const rel = decodeURIComponent(new URL(route.request().url()).pathname.slice(1));
       if (rel === "") return route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" });
@@ -333,9 +347,7 @@ async function openInChromium(vaultPath, settle = "table") {
         a1: el.querySelector("table.lop-table tbody tr")?.children[1]?.textContent
       };
     }, { vaultPath, viewType: VIEW_TYPE });
-  } finally {
-    await browser.close();
-  }
+  });
 }
 
 await test("大容量.xlsm (50,000行×20列, 約3.7MB): Chromium上で行/列制限内で表示", async () => {
@@ -740,6 +752,10 @@ await test("回帰: .xlsx の PDF Preview ボタン", async () => {
   await closeView(view);
 }, { skip: !hasSoffice });
 
+await runOfficeEmbedTests({
+  test, assert, waitFor, sleep, require, dom, obsidian, LOPE, app, plugin, loadPlugin, work, vault, here, hasSoffice, logs, withChromium
+});
+
 // --- Settings, commands, lifecycle -----------------------------------------------------
 await test("設定: 既存3項目の表示と保存", async () => {
   const tab = plugin.settingTabs[0];
@@ -747,9 +763,12 @@ await test("設定: 既存3項目の表示と保存", async () => {
   const names = text(tab.containerEl, ".setting-item-name");
   assert(JSON.stringify(names) === JSON.stringify([
     "Language",
+    "PDF conversion engine",
     "LibreOffice soffice path",
     "Excel fast preview row limit",
-    "Excel fast preview column limit"
+    "Excel fast preview column limit",
+    "Inline preview height",
+    "PDF cache"
   ]), `settings: ${names}`);
   const inputs = tab.containerEl.querySelectorAll("input");
   inputs[0].value = " /opt/libreoffice/program/soffice ";
@@ -804,8 +823,10 @@ await test("ライフサイクル: 無効化で登録解除、再有効化・再
   plugin.unload();
   assert(!app.viewRegistry.isExtensionRegistered("xlsm"), "xlsm unregistered after disable");
   assert(!app.viewRegistry.viewByType[VIEW_TYPE], "view unregistered");
+  assert(!app.embedRegistry.isExtensionRegistered("xlsx"), "inline preview unregistered");
   const reloaded = await loadPlugin(app, saved); // enable again
   assert(app.viewRegistry.getTypeByExtension("xlsm") === VIEW_TYPE, "xlsm registered after enable");
+  assert(app.embedRegistry.isExtensionRegistered("xlsm"), "inline preview registered after enable");
   assert(reloaded.settings.maxExcelRows === 42, "settings kept");
   reloaded.unload();
   // "Restart": a fresh app instance with the persisted data.
@@ -853,9 +874,12 @@ await test("日本語表示: 設定で「日本語」を選ぶと設定画面と
   const names = text(tab.containerEl, ".setting-item-name");
   assert(JSON.stringify(names) === JSON.stringify([
     "表示言語",
+    "PDF 変換エンジン",
     "LibreOffice soffice のパス",
     "Excel 高速プレビューの最大行数",
-    "Excel 高速プレビューの最大列数"
+    "Excel 高速プレビューの最大列数",
+    "埋め込みプレビューの高さ",
+    "PDF キャッシュ"
   ]), `settings: ${names}`);
   assert(tab.containerEl.textContent.includes("このプラグインは閲覧専用で"), "footer in Japanese");
 

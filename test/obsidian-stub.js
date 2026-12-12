@@ -16,6 +16,38 @@ export function getLanguage() {
   return os.split("-")[0];
 }
 
+// Tests provide pdf.js (pdfjs-dist) through globalThis.pdfjsLib, like Obsidian's window.pdfjsLib.
+export async function loadPdfJs() {
+  if (!globalThis.pdfjsLib) throw new Error("pdf.js is not available in this test environment");
+  return globalThis.pdfjsLib;
+}
+
+// Same behaviour as Obsidian's EmbedRegistry (throws on duplicate extensions).
+export class EmbedRegistry {
+  constructor() {
+    this.embedByExtension = {};
+  }
+
+  registerExtension(extension, creator) {
+    if (this.isExtensionRegistered(extension)) {
+      throw new Error(`Attempting to register an embed for an already registered extension "${extension}"`);
+    }
+    this.embedByExtension[extension] = creator;
+  }
+
+  unregisterExtension(extension) {
+    delete this.embedByExtension[extension];
+  }
+
+  isExtensionRegistered(extension) {
+    return Object.prototype.hasOwnProperty.call(this.embedByExtension, extension);
+  }
+
+  getEmbedCreator(file) {
+    return this.isExtensionRegistered(file.extension) ? this.embedByExtension[file.extension] : null;
+  }
+}
+
 export class Notice {
   constructor(message) {
     notices.push(String(message));
@@ -73,6 +105,10 @@ export class ViewRegistry {
 export class App {
   constructor(basePath) {
     this.viewRegistry = new ViewRegistry();
+    this.embedRegistry = new EmbedRegistry();
+    this.openedFiles = [];
+    this.openedExternally = [];
+    this.vaultListeners = {};
     this.readCalls = [];
     const app = this;
     this.vault = {
@@ -93,6 +129,26 @@ export class App {
         const data = await fs.promises.readFile(path.join(basePath, file.path));
         return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
       },
+      on(name, callback) {
+        const list = (app.vaultListeners[name] = app.vaultListeners[name] || []);
+        list.push(callback);
+        return {
+          name,
+          callback,
+          unref: () => {
+            const index = list.indexOf(callback);
+            if (index >= 0) list.splice(index, 1);
+          }
+        };
+      },
+      offref(ref) {
+        const list = app.vaultListeners[ref.name] || [];
+        const index = list.indexOf(ref.callback);
+        if (index >= 0) list.splice(index, 1);
+      },
+      trigger(name, ...args) {
+        for (const callback of [...(app.vaultListeners[name] || [])]) callback(...args);
+      },
       getAbstractFileByPath(vaultPath) {
         return fs.existsSync(path.join(basePath, vaultPath)) ? new TFile(vaultPath) : null;
       }
@@ -101,6 +157,11 @@ export class App {
     this.openLeaves = [];
     this.workspace = {
       getActiveViewOfType: () => null,
+      getLeaf: (newLeaf) => ({
+        openFile: async (file) => {
+          app.openedFiles.push({ path: file.path, newLeaf });
+        }
+      }),
       getLeavesOfType: (type) => app.openLeaves.filter((leaf) => leaf.view && leaf.view.getViewType() === type)
     };
   }
@@ -115,8 +176,29 @@ export class Component {
     this._cleanups.push(cb);
   }
 
+  registerEvent(ref) {
+    this._cleanups.push(() => ref.unref());
+  }
+
+  addChild(child) {
+    (this._children = this._children || []).push(child);
+    child.load();
+    return child;
+  }
+
+  load() {
+    if (this._loaded) return;
+    this._loaded = true;
+    if (typeof this.onload === "function") this.onload();
+  }
+
   unload() {
+    for (const child of (this._children || []).splice(0)) child.unload();
     for (const cb of this._cleanups.splice(0)) cb();
+    if (this._loaded) {
+      this._loaded = false;
+      if (typeof this.onunload === "function" && !(this instanceof Plugin)) this.onunload();
+    }
   }
 }
 
@@ -244,6 +326,23 @@ export class Setting {
     return this;
   }
 
+  addButton(cb) {
+    const button = this.settingEl.createEl("button");
+    const component = {
+      buttonEl: button,
+      setButtonText(text) {
+        button.textContent = text;
+        return component;
+      },
+      onClick(handler) {
+        button.addEventListener("click", () => handler());
+        return component;
+      }
+    };
+    cb(component);
+    return this;
+  }
+
   addText(cb) {
     const input = this.settingEl.createEl("input");
     const component = {
@@ -288,6 +387,9 @@ export function installDomHelpers(window) {
   };
   proto.setText = function setText(text) {
     this.textContent = text;
+  };
+  proto.createSpan = function createSpan(options = {}) {
+    return this.createEl("span", options);
   };
   proto.addClass = function addClass(...classes) {
     this.classList.add(...classes);

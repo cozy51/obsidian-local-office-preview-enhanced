@@ -99,7 +99,54 @@ const en = {
   workbookEncrypted: "The file is not an Office Open XML (ZIP) workbook. It is probably password-protected (encrypted) or a legacy .xls file with a different extension.",
   workbookEncryptedHint: "Fast preview cannot read encrypted workbooks. Remove the password in Excel, or use PDF Preview if the file is a renamed legacy workbook.",
   workbookUnreadable: "The file could not be read as an Excel workbook ({detail}).",
-  workbookUnreadableHint: "The file may be corrupted or incompletely downloaded. Check that it opens in Excel; if it is stored in OneDrive, wait for synchronization to finish and press Retry."
+  workbookUnreadableHint: "The file may be corrupted or incompletely downloaded. Check that it opens in Excel; if it is stored in OneDrive, wait for synchronization to finish and press Retry.",
+
+  // PDF engines
+  officeProtectedView: "The file has an Internet zone mark (downloaded file), so Microsoft Office would open it in Protected View. Protected View is not bypassed. Unblock the file in its Properties if you trust it, or use LibreOffice.",
+  officeNotInstalled: "Microsoft {app} is not installed or not registered for automation.",
+  officeOnlyWindows: "Microsoft Office conversion is only available on Windows.",
+  officeOnlyWindowsChooseOther: "Microsoft Office conversion is only available on Windows. Choose \"Auto\" or \"LibreOffice\" as the PDF conversion engine in the plugin settings.",
+  officeTimeout: "Microsoft {app} did not finish within {seconds} seconds and was stopped.",
+  libreOfficeNotFound: "LibreOffice (soffice) was not found.",
+  noEngineWindows: "No PDF conversion engine is available. Install Microsoft Office (Excel / Word / PowerPoint) or LibreOffice. If LibreOffice is installed in a custom folder, set the soffice.exe path in the plugin settings.",
+  noEngineOther: "No PDF conversion engine is available. Install LibreOffice (Microsoft Office conversion is only available on Windows). If it is installed in a custom location, set the soffice path in the plugin settings.",
+
+  // Inline previews (embeds)
+  embedNotLoaded: "The preview is created when this embed scrolls into view.",
+  embedConverting: "Converting to PDF...",
+  embedQueued: "Waiting for other conversions to finish...",
+  embedWaitingForFile: "Waiting for the file to download...",
+  embedLoadingPdf: "Loading PDF...",
+  embedFailed: "Could not show the inline preview.",
+  embedCollapse: "Collapse",
+  embedExpand: "Expand",
+  embedPrevPage: "Previous page",
+  embedNextPage: "Next page",
+  embedPageNumber: "Page number",
+  embedZoomIn: "Zoom in",
+  embedZoomOut: "Zoom out",
+  embedFitWidth: "Fit width",
+  embedOpenInObsidian: "Open in Obsidian (Ctrl/Cmd+click: new tab)",
+  embedOpenExternal: "Open in default app",
+  embedReload: "Convert again",
+
+  // Settings (engine, embeds, cache)
+  settingPdfEngine: "PDF conversion engine",
+  settingPdfEngineDesc: "Used for PDF previews and inline previews. Auto uses Microsoft Office on Windows when available, otherwise LibreOffice.",
+  engineAuto: "Auto",
+  engineMsOffice: "Microsoft Office (Windows)",
+  engineLibreOffice: "LibreOffice",
+  engineStatusChecking: "Detecting Microsoft Office...",
+  engineStatusNotWindows: "Microsoft Office conversion is only available on Windows; LibreOffice is used.",
+  engineStatus: "Microsoft Office detection: {apps}",
+  engineDetected: "available",
+  engineNotDetected: "not found",
+  settingEmbedHeight: "Inline preview height",
+  settingEmbedHeightDesc: "Height in pixels of embedded Office previews (![[file.xlsx]]). A single embed can override it with ![[file.xlsx|600]] or ![[file.xlsx#height=600]].",
+  settingCache: "PDF cache",
+  settingCacheDesc: "Converted PDFs are cached outside the vault: {path}",
+  settingCacheClear: "Clear cache",
+  settingCacheSize: "Current size: {size}",
 };
 
 export type MessageKey = keyof typeof en;
@@ -190,7 +237,54 @@ const ja: Record<MessageKey, string> = {
   workbookEncrypted: "Office Open XML（ZIP）形式のブックではありません。パスワードで保護（暗号化）されているか、拡張子だけが異なる旧形式の .xls ファイルの可能性があります。",
   workbookEncryptedHint: "暗号化されたブックは高速プレビューできません。Excel でパスワードを解除するか、旧形式のファイルの場合は「PDFプレビュー」を使用してください。",
   workbookUnreadable: "Excel ブックとして読み込めませんでした（{detail}）。",
-  workbookUnreadableHint: "ファイルが破損しているか、ダウンロードが完了していない可能性があります。Excel で開けるか確認し、OneDrive に保存されている場合は同期の完了を待ってから「再試行」を押してください。"
+  workbookUnreadableHint: "ファイルが破損しているか、ダウンロードが完了していない可能性があります。Excel で開けるか確認し、OneDrive に保存されている場合は同期の完了を待ってから「再試行」を押してください。",
+
+  // PDF engines
+  officeProtectedView: "このファイルにはインターネットゾーンの印（ダウンロードしたファイル）があるため、Microsoft Office では保護ビューで開かれます。保護ビューは解除しません。信頼できるファイルであれば、ファイルのプロパティで「許可する」にチェックするか、LibreOffice を使ってください。",
+  officeNotInstalled: "Microsoft {app} がインストールされていないか、オートメーション用に登録されていません。",
+  officeOnlyWindows: "Microsoft Office による変換は Windows でのみ利用できます。",
+  officeOnlyWindowsChooseOther: "Microsoft Office による変換は Windows でのみ利用できます。プラグイン設定の「PDF 変換エンジン」で「自動」または「LibreOffice」を選んでください。",
+  officeTimeout: "Microsoft {app} が {seconds} 秒以内に終了しなかったため停止しました。",
+  libreOfficeNotFound: "LibreOffice（soffice）が見つかりません。",
+  noEngineWindows: "利用できる PDF 変換エンジンがありません。Microsoft Office（Excel / Word / PowerPoint）または LibreOffice をインストールしてください。LibreOffice を独自のフォルダにインストールした場合は、プラグイン設定で soffice.exe のパスを指定してください。",
+  noEngineOther: "利用できる PDF 変換エンジンがありません。LibreOffice をインストールしてください（Microsoft Office による変換は Windows でのみ利用できます）。独自の場所にインストールした場合は、プラグイン設定で soffice のパスを指定してください。",
+
+  // Inline previews (embeds)
+  embedNotLoaded: "画面内に表示されるとプレビューを作成します。",
+  embedConverting: "PDF に変換しています...",
+  embedQueued: "他の変換が終わるのを待っています...",
+  embedWaitingForFile: "ファイルのダウンロードを待っています...",
+  embedLoadingPdf: "PDF を読み込んでいます...",
+  embedFailed: "埋め込みプレビューを表示できませんでした。",
+  embedCollapse: "折りたたむ",
+  embedExpand: "展開する",
+  embedPrevPage: "前のページ",
+  embedNextPage: "次のページ",
+  embedPageNumber: "ページ番号",
+  embedZoomIn: "拡大",
+  embedZoomOut: "縮小",
+  embedFitWidth: "幅に合わせる",
+  embedOpenInObsidian: "Obsidian で開く（Ctrl/Cmd+クリックで新しいタブ）",
+  embedOpenExternal: "既定のアプリで開く",
+  embedReload: "再変換",
+
+  // Settings (engine, embeds, cache)
+  settingPdfEngine: "PDF 変換エンジン",
+  settingPdfEngineDesc: "PDF プレビューと埋め込みプレビューに使います。「自動」は Windows で Microsoft Office が使えればそれを優先し、使えなければ LibreOffice を使います。",
+  engineAuto: "自動",
+  engineMsOffice: "Microsoft Office（Windows）",
+  engineLibreOffice: "LibreOffice",
+  engineStatusChecking: "Microsoft Office を検出しています...",
+  engineStatusNotWindows: "Microsoft Office による変換は Windows でのみ利用できます。LibreOffice を使います。",
+  engineStatus: "Microsoft Office の検出結果: {apps}",
+  engineDetected: "利用可能",
+  engineNotDetected: "見つかりません",
+  settingEmbedHeight: "埋め込みプレビューの高さ",
+  settingEmbedHeightDesc: "ノートに埋め込んだ Office ファイル（![[file.xlsx]]）のプレビューの高さ（ピクセル）です。個別に ![[file.xlsx|600]] や ![[file.xlsx#height=600]] で変更できます。",
+  settingCache: "PDF キャッシュ",
+  settingCacheDesc: "変換した PDF は Vault の外にキャッシュされます: {path}",
+  settingCacheClear: "キャッシュを削除",
+  settingCacheSize: "現在のサイズ: {size}",
 };
 
 const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, ja };

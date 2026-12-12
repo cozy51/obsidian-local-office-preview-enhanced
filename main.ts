@@ -16,6 +16,16 @@ import * as os from "os";
 import * as path from "path";
 import * as url from "url";
 import { isLanguageSetting, LanguageSetting, setLanguage, t } from "./i18n";
+import { ConcurrencyLimiter } from "./concurrency";
+import {
+  getOfficeAppKind,
+  getOfficeAppLabel,
+  hasInternetZoneMark,
+  MicrosoftOfficeConverter,
+  OfficeAppKind,
+  OfficeConversionError
+} from "./office-com";
+import { EMBED_EXTENSIONS, registerOfficeEmbeds } from "./embed";
 
 // View type and plugin id differ from the original "Local Office Preview" so both
 // plugins can be installed side by side without a view-type collision.
@@ -45,6 +55,15 @@ interface LocalOfficePreviewSettings {
   maxExcelRows: number;
   maxExcelColumns: number;
   language: LanguageSetting;
+  pdfEngine: PdfEngineSetting;
+  embedHeight: number;
+}
+
+type PdfEngineSetting = "auto" | "msoffice" | "libreoffice";
+type ConversionEngine = "msoffice" | "libreoffice" | "legacy-com";
+
+function isPdfEngineSetting(value: unknown): value is PdfEngineSetting {
+  return value === "auto" || value === "msoffice" || value === "libreoffice";
 }
 
 const DEFAULT_SETTINGS: LocalOfficePreviewSettings = {
@@ -52,7 +71,9 @@ const DEFAULT_SETTINGS: LocalOfficePreviewSettings = {
   autoConvertOffice: true,
   maxExcelRows: 300,
   maxExcelColumns: 80,
-  language: "auto"
+  language: "auto",
+  pdfEngine: "auto",
+  embedHeight: 500
 };
 
 // When reading a file takes longer than this, the view explains that the OS may be
@@ -64,6 +85,10 @@ const FILE_READ_TIMEOUT_MS = 120000;
 const PDF_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 // Temporary conversion files older than this are treated as leftovers of an interrupted run.
 const STALE_TEMP_MAX_AGE_MS = 60 * 60 * 1000;
+// Upper limit for one PDF conversion (LibreOffice or Microsoft Office).
+const CONVERSION_TIMEOUT_MS = 120000;
+// A failed conversion is not retried automatically for this long (manual Retry bypasses it).
+const FAILED_CONVERSION_TTL_MS = 5 * 60 * 1000;
 
 export default class LocalOfficePreviewPlugin extends Plugin {
   settings: LocalOfficePreviewSettings;
@@ -71,6 +96,10 @@ export default class LocalOfficePreviewPlugin extends Plugin {
   fileReadTimeoutMs = FILE_READ_TIMEOUT_MS;
   private conversions = new Map<string, Promise<string>>();
   private libreOfficeQueue: Promise<unknown> = Promise.resolve();
+  // At most one PDF conversion runs at a time (Office/LibreOffice are heavy processes).
+  conversionLimiter = new ConcurrencyLimiter(1);
+  officeConverter = new MicrosoftOfficeConverter({ timeoutMs: CONVERSION_TIMEOUT_MS });
+  private recentFailures = new Map<string, { error: unknown; at: number }>();
 
   async onload() {
     this.settings = normalizeSettings(await this.loadData());
@@ -79,6 +108,18 @@ export default class LocalOfficePreviewPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new LocalOfficePreviewView(leaf, this));
     this.registerFileExtensions();
     this.addSettingTab(new LocalOfficePreviewSettingTab(this.app, this));
+    // Inline previews for ![[file.xlsx]] etc. (reading view and live preview).
+    registerOfficeEmbeds(this, {
+      app: this.app,
+      extensions: EMBED_EXTENSIONS,
+      getEmbedHeight: () => this.settings.embedHeight,
+      convertToPdf: (file, force, onSlow, onQueued) => this.convertOfficeToPdf(file, force, onSlow, onQueued),
+      readPdf: async (pdfPath) => new Uint8Array(await fs.promises.readFile(pdfPath)),
+      openFile: (file, newLeaf) => {
+        void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
+      },
+      openWithDefaultApp: (file) => this.openWithDefaultApp(file)
+    });
 
     this.addCommand({
       id: "refresh-current-preview",
@@ -96,10 +137,7 @@ export default class LocalOfficePreviewPlugin extends Plugin {
       id: "clear-temp-cache",
       name: t("commandClearCache"),
       callback: () => {
-        const cacheDir = this.getCacheDir();
-        if (fs.existsSync(cacheDir)) {
-          fs.rmSync(cacheDir, { recursive: true, force: true });
-        }
+        this.clearPdfCache();
         new Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
       }
     });
@@ -146,6 +184,43 @@ export default class LocalOfficePreviewPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+  }
+
+  clearPdfCache() {
+    const cacheDir = this.getCacheDir();
+    if (fs.existsSync(cacheDir)) {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+    this.recentFailures.clear();
+  }
+
+  async getPdfCacheSize(): Promise<number> {
+    const cacheDir = this.getCacheDir();
+    const entries = await fs.promises.readdir(cacheDir).catch(() => [] as string[]);
+    let total = 0;
+    for (const entry of entries) {
+      if (!entry.endsWith(".pdf")) continue;
+      const stat = await fs.promises.stat(path.join(cacheDir, entry)).catch(() => null);
+      if (stat) total += stat.size;
+    }
+    return total;
+  }
+
+  /** Opens the original file in the operating system's default application (never modified by the plugin). */
+  openWithDefaultApp(file: TFile) {
+    const app = this.app as unknown as { openWithDefaultApp?: (path: string) => void };
+    try {
+      if (typeof app.openWithDefaultApp === "function") {
+        app.openWithDefaultApp(file.path);
+        return;
+      }
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const electron = require("electron") as { shell?: { openPath?: (path: string) => Promise<string> } };
+      void electron.shell?.openPath?.(this.getFullPath(file.path));
+    } catch (error) {
+      console.error(`[${PLUGIN_ID}] Could not open ${file.path} with the default application.`, error);
+      new Notice(getErrorMessage(error));
+    }
   }
 
   /** Re-renders open previews, e.g. after the display language changed. */
@@ -196,14 +271,18 @@ export default class LocalOfficePreviewPlugin extends Plugin {
     return path.join(os.tmpdir(), PLUGIN_ID, vaultKey);
   }
 
+  /** Cache key: source path + modification time + size + selected engine. */
+  getCacheKey(sourcePath: string, sourceStat: fs.Stats): string {
+    return crypto
+      .createHash("sha1")
+      .update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}:${this.settings.pdfEngine}`)
+      .digest("hex");
+  }
+
   getPdfCachePath(file: TFile): string {
     const sourcePath = this.getFullPath(file.path);
     const sourceStat = fs.statSync(sourcePath);
-    const cacheKey = crypto
-      .createHash("sha1")
-      .update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}`)
-      .digest("hex");
-    return path.join(this.getCacheDir(), `${cacheKey}.pdf`);
+    return path.join(this.getCacheDir(), `${this.getCacheKey(sourcePath, sourceStat)}.pdf`);
   }
 
   hasPdfCache(file: TFile): boolean {
@@ -251,7 +330,12 @@ export default class LocalOfficePreviewPlugin extends Plugin {
     return this.settings.sofficePath || "soffice";
   }
 
-  async convertOfficeToPdf(file: TFile, force: boolean, onSlow?: () => void): Promise<string> {
+  async convertOfficeToPdf(
+    file: TFile,
+    force: boolean,
+    onSlow?: () => void,
+    onQueued?: () => void
+  ): Promise<string> {
     const sourcePath = this.getFullPath(file.path);
     let sourceStat: fs.Stats;
     try {
@@ -259,24 +343,33 @@ export default class LocalOfficePreviewPlugin extends Plugin {
     } catch (error) {
       throw toFileAccessError(error, sourcePath);
     }
-    const cacheKey = crypto
-      .createHash("sha1")
-      .update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}`)
-      .digest("hex");
+    const cacheKey = this.getCacheKey(sourcePath, sourceStat);
     const pdfPath = path.join(this.getCacheDir(), `${cacheKey}.pdf`);
 
     if (!force && fs.existsSync(pdfPath)) {
       return pdfPath;
     }
 
-    // The view may ask for the same PDF twice while it opens; share one conversion.
+    // The view and several embeds may ask for the same PDF at once; share one conversion.
     const running = this.conversions.get(cacheKey);
     if (running) return running;
 
-    const conversion = this.runConversion(file, sourcePath, cacheKey, pdfPath, onSlow);
+    // Do not repeat a conversion that just failed (e.g. a note with many embeds of a broken
+    // file, or switching between reading and editing); the Retry button forces a new attempt.
+    const failure = this.recentFailures.get(cacheKey);
+    if (!force && failure && Date.now() - failure.at < FAILED_CONVERSION_TTL_MS) {
+      throw failure.error;
+    }
+
+    const conversion = this.runConversion(file, sourcePath, cacheKey, pdfPath, onSlow, onQueued);
     this.conversions.set(cacheKey, conversion);
     try {
-      return await conversion;
+      const result = await conversion;
+      this.recentFailures.delete(cacheKey);
+      return result;
+    } catch (error) {
+      this.recentFailures.set(cacheKey, { error, at: Date.now() });
+      throw error;
     } finally {
       this.conversions.delete(cacheKey);
     }
@@ -287,7 +380,8 @@ export default class LocalOfficePreviewPlugin extends Plugin {
     sourcePath: string,
     cacheKey: string,
     pdfPath: string,
-    onSlow?: () => void
+    onSlow?: () => void,
+    onQueued?: () => void
   ): Promise<string> {
     const extension = path.extname(sourcePath).toLowerCase();
     const cacheDir = this.getCacheDir();
@@ -310,42 +404,11 @@ export default class LocalOfficePreviewPlugin extends Plugin {
       const tempInput = path.join(workDir, `input${extension}`);
       await fs.promises.writeFile(tempInput, data);
 
-      const errors: string[] = [];
-
-      try {
-        await this.convertWithLibreOffice(tempInput, workDir);
-        const convertedPdf = path.join(workDir, "input.pdf");
-        if (!fs.existsSync(convertedPdf) || fs.statSync(convertedPdf).size === 0) {
-          throw new Error("LibreOffice finished without producing a PDF.");
-        }
-        await fs.promises.copyFile(convertedPdf, tempPdf);
-        await fs.promises.rename(tempPdf, pdfPath);
-        return pdfPath;
-      } catch (error) {
-        console.warn(`[${PLUGIN_ID}] LibreOffice conversion failed for ${file.path}.`, error);
-        errors.push(`LibreOffice: ${getErrorMessage(error)}`);
-      }
-
-      if (process.platform === "win32") {
-        try {
-          await this.convertWithDesktopOffice(tempInput, tempPdf);
-          if (!fs.existsSync(tempPdf)) {
-            throw new Error("Desktop Office finished without producing a PDF.");
-          }
-          await fs.promises.rename(tempPdf, pdfPath);
-          return pdfPath;
-        } catch (error) {
-          console.warn(`[${PLUGIN_ID}] Desktop Office/WPS conversion failed for ${file.path}.`, error);
-          errors.push(`Desktop Office/WPS: ${getErrorMessage(error)}`);
-        }
-      }
-
-      throw new Error(
-        [
-          t("pdfFailed"),
-          t("pdfFailedHint"),
-          ...errors
-        ].join("\n")
+      // The file is read (and downloaded, if needed) before taking a conversion slot, so a
+      // slow cloud download never blocks other conversions.
+      return await this.conversionLimiter.run(
+        () => this.convertWithEngines(file, sourcePath, tempInput, workDir, tempPdf, pdfPath),
+        onQueued
       );
     } finally {
       // Temporary input copies and converter output are always removed; only the final
@@ -355,6 +418,73 @@ export default class LocalOfficePreviewPlugin extends Plugin {
       });
       await fs.promises.rm(tempPdf, { force: true }).catch(() => undefined);
     }
+  }
+
+  /** Engines to try, in order, for the current setting and platform. */
+  async getConversionPlan(kind: OfficeAppKind | null): Promise<ConversionEngine[]> {
+    const preference = this.settings.pdfEngine;
+    if (preference === "libreoffice") return ["libreoffice"];
+    if (preference === "msoffice") return ["msoffice"];
+    if (process.platform !== "win32") return ["libreoffice"];
+    // Auto on Windows: Microsoft Office first when it is installed, then LibreOffice, then the
+    // original WPS/Office COM fallback.
+    if (kind && (await this.officeConverter.isAvailable(kind))) return ["msoffice", "libreoffice"];
+    return ["libreoffice", "legacy-com"];
+  }
+
+  private async convertWithEngines(
+    file: TFile,
+    sourcePath: string,
+    tempInput: string,
+    workDir: string,
+    tempPdf: string,
+    pdfPath: string
+  ): Promise<string> {
+    const kind = getOfficeAppKind(path.extname(sourcePath));
+    const plan = await this.getConversionPlan(kind);
+    const errors: string[] = [];
+    let unavailable = 0;
+    let protectedView = false;
+
+    for (const engine of plan) {
+      try {
+        if (engine === "msoffice") {
+          if (!kind) throw new OfficeConversionError("unavailable", "Unsupported file type for Microsoft Office.");
+          // Protected View is respected: files from the Internet are not converted by Office.
+          if (await hasInternetZoneMark(sourcePath)) {
+            throw new OfficeConversionError("protected-view", t("officeProtectedView"), kind);
+          }
+          const officePdf = path.join(workDir, "office-output.pdf");
+          await this.officeConverter.convert(tempInput, officePdf, kind);
+          await fs.promises.copyFile(officePdf, tempPdf);
+        } else if (engine === "libreoffice") {
+          await this.convertWithLibreOffice(tempInput, workDir);
+          const convertedPdf = path.join(workDir, "input.pdf");
+          if (!fs.existsSync(convertedPdf) || fs.statSync(convertedPdf).size === 0) {
+            throw new Error("LibreOffice finished without producing a PDF.");
+          }
+          await fs.promises.copyFile(convertedPdf, tempPdf);
+        } else {
+          await this.convertWithDesktopOffice(tempInput, tempPdf);
+          if (!fs.existsSync(tempPdf)) {
+            throw new Error("Desktop Office finished without producing a PDF.");
+          }
+        }
+        await fs.promises.rename(tempPdf, pdfPath);
+        console.info(`[${PLUGIN_ID}] Converted ${file.path} to PDF with ${engine}.`);
+        return pdfPath;
+      } catch (error) {
+        console.warn(`[${PLUGIN_ID}] ${engine} conversion failed for ${file.path}.`, error);
+        errors.push(describeEngineError(engine, error));
+        if (isEngineUnavailable(engine, error)) unavailable += 1;
+        if (error instanceof OfficeConversionError && error.code === "protected-view") protectedView = true;
+      }
+    }
+
+    const summary = unavailable === plan.length && !protectedView
+      ? noEngineMessage(this.settings.pdfEngine)
+      : `${t("pdfFailed")}\n${t("pdfFailedHint")}`;
+    throw new Error([summary, ...errors].join("\n"));
   }
 
   getLibreOfficeProfileDir(): string {
@@ -897,6 +1027,24 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
           })
       );
 
+    const engineSetting = new Setting(containerEl)
+      .setName(t("settingPdfEngine"))
+      .setDesc(t("settingPdfEngineDesc"))
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("auto", t("engineAuto"))
+          .addOption("msoffice", t("engineMsOffice"))
+          .addOption("libreoffice", t("engineLibreOffice"))
+          .setValue(this.plugin.settings.pdfEngine)
+          .onChange(async (value) => {
+            this.plugin.settings.pdfEngine = isPdfEngineSetting(value) ? value : DEFAULT_SETTINGS.pdfEngine;
+            await this.plugin.saveSettings();
+            this.plugin.refreshOpenViews();
+          })
+      );
+    const detectionEl = engineSetting.descEl.createDiv({ cls: "local-office-preview-engine-status" });
+    void this.renderEngineStatus(detectionEl);
+
     new Setting(containerEl)
       .setName(t("settingSofficePath"))
       .setDesc(t("settingSofficePathDesc"))
@@ -936,9 +1084,57 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
           })
       );
 
+    new Setting(containerEl)
+      .setName(t("settingEmbedHeight"))
+      .setDesc(t("settingEmbedHeightDesc"))
+      .addText((text) =>
+        text
+          .setPlaceholder(String(DEFAULT_SETTINGS.embedHeight))
+          .setValue(String(this.plugin.settings.embedHeight))
+          .onChange(async (value) => {
+            this.plugin.settings.embedHeight = parsePositiveInteger(value, DEFAULT_SETTINGS.embedHeight);
+            await this.plugin.saveSettings();
+          })
+      );
+
+    const cacheSetting = new Setting(containerEl)
+      .setName(t("settingCache"))
+      .setDesc(t("settingCacheDesc", { path: this.plugin.getCacheDir() }))
+      .addButton((button) =>
+        button.setButtonText(t("settingCacheClear")).onClick(() => {
+          this.plugin.clearPdfCache();
+          new Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
+          void updateCacheSize();
+        })
+      );
+    const cacheSizeEl = cacheSetting.descEl.createDiv({ cls: "local-office-preview-cache-size" });
+    const updateCacheSize = async () => {
+      const size = await this.plugin.getPdfCacheSize();
+      cacheSizeEl.setText(t("settingCacheSize", { size: formatBytes(size) }));
+    };
+    void updateCacheSize();
+
     containerEl.createEl("p", {
       text: t("settingsFooter")
     });
+  }
+
+  private async renderEngineStatus(el: HTMLElement) {
+    const converter = this.plugin.officeConverter;
+    if (!converter.isSupportedPlatform()) {
+      el.setText(t("engineStatusNotWindows"));
+      return;
+    }
+    el.setText(t("engineStatusChecking"));
+    const kinds: OfficeAppKind[] = ["excel", "word", "powerpoint"];
+    const results = await Promise.all(kinds.map((kind) => converter.isAvailable(kind).catch(() => false)));
+    el.setText(
+      t("engineStatus", {
+        apps: kinds
+          .map((kind, index) => `${getOfficeAppLabel(kind)}: ${results[index] ? t("engineDetected") : t("engineNotDetected")}`)
+          .join(" / ")
+      })
+    );
   }
 }
 
@@ -951,7 +1147,9 @@ function execFilePromise(command: string, args: string[]): Promise<void> {
       (error, stdout, stderr) => {
         if (error) {
           const detail = [error.message, stdout, stderr].filter(Boolean).join("\n");
-          reject(new Error(detail));
+          const failure = new Error(detail) as Error & { code?: unknown };
+          failure.code = (error as { code?: unknown }).code;
+          reject(failure);
           return;
         }
         resolve();
@@ -1064,6 +1262,53 @@ function toPowerShellString(value: string): string {
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function isEngineUnavailable(engine: ConversionEngine, error: unknown): boolean {
+  if (engine === "msoffice") {
+    return error instanceof OfficeConversionError && (error.code === "unavailable" || error.code === "platform");
+  }
+  if (engine === "libreoffice") {
+    return isRecord(error) && error.code === "ENOENT";
+  }
+  return /No supported Office\/WPS COM application/.test(getErrorMessage(error));
+}
+
+function describeEngineError(engine: ConversionEngine, error: unknown): string {
+  if (engine === "msoffice") {
+    if (error instanceof OfficeConversionError) {
+      const app = error.app ? getOfficeAppLabel(error.app) : "Office";
+      switch (error.code) {
+        case "platform":
+          return `Microsoft Office: ${t("officeOnlyWindows")}`;
+        case "unavailable":
+          return `Microsoft Office: ${t("officeNotInstalled", { app })}`;
+        case "protected-view":
+          return `Microsoft Office: ${t("officeProtectedView")}`;
+        case "timeout":
+          return `Microsoft Office: ${t("officeTimeout", { app, seconds: Math.round(CONVERSION_TIMEOUT_MS / 1000) })} (${error.message})`;
+        default:
+          return `Microsoft Office: ${error.message}`;
+      }
+    }
+    return `Microsoft Office: ${getErrorMessage(error)}`;
+  }
+  if (engine === "libreoffice") {
+    if (isRecord(error) && error.code === "ENOENT") return `LibreOffice: ${t("libreOfficeNotFound")}`;
+    return `LibreOffice: ${getErrorMessage(error)}`;
+  }
+  return `Desktop Office/WPS: ${getErrorMessage(error)}`;
+}
+
+function noEngineMessage(preference: PdfEngineSetting): string {
+  if (preference === "msoffice" && process.platform !== "win32") return t("officeOnlyWindowsChooseOther");
+  return process.platform === "win32" ? t("noEngineWindows") : t("noEngineOther");
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /** A source file could not be read (missing, locked, cloud download failed, timeout...). */
@@ -1707,7 +1952,9 @@ function normalizeSettings(value: unknown): LocalOfficePreviewSettings {
       : DEFAULT_SETTINGS.autoConvertOffice,
     maxExcelRows: parsePositiveIntegerValue(source.maxExcelRows, DEFAULT_SETTINGS.maxExcelRows),
     maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns),
-    language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language
+    language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language,
+    pdfEngine: isPdfEngineSetting(source.pdfEngine) ? source.pdfEngine : DEFAULT_SETTINGS.pdfEngine,
+    embedHeight: parsePositiveIntegerValue(source.embedHeight, DEFAULT_SETTINGS.embedHeight)
   };
 }
 
