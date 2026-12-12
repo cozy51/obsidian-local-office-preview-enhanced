@@ -1,7 +1,7 @@
 {
   "id": "local-office-preview-enhanced",
   "name": "Local Office Preview Enhanced",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "minAppVersion": "1.5.0",
   "description": "Read-only local preview for PPT/PPTX, XLS/XLSX/XLSM, DOC/DOCX, TXT, and LOG files. Macro-enabled workbooks are shown without running macros. Embedded Office files are previewed inside notes, converted with Microsoft Office (Windows) or LibreOffice.",
   "author": "cozy51 (based on Local Office Preview by tndgyq)",
