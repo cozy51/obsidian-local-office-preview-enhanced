@@ -1,13 +1,14 @@
 {
-  "name": "local-office-preview",
-  "version": "0.2.3",
-  "description": "Read-only local preview for PPT/PPTX, XLS/XLSX, DOC/DOCX, TXT, and LOG files.",
+  "name": "local-office-preview-enhanced",
+  "version": "1.0.0",
+  "description": "Read-only local preview for PPT/PPTX, XLS/XLSX/XLSM, DOC/DOCX, TXT, and LOG files.",
   "main": "main.js",
   "type": "module",
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "version": "node version-bump.mjs && git add manifest.json versions.json"
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "test": "node test/run-tests.mjs"
   },
   "keywords": [
     "obsidian",
@@ -15,17 +16,23 @@
     "preview",
     "pptx",
     "xlsx",
-    "docx"
+    "docx",
+    "xlsm"
   ],
-  "author": "tndgyq",
+  "author": "cozy51 (based on Local Office Preview by tndgyq)",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.11.30",
     "esbuild": "^0.28.1",
+    "jsdom": "^24.1.3",
     "obsidian": "^1.5.12",
     "typescript": "^5.4.5"
   },
   "dependencies": {
     "fflate": "^0.8.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cozy51/obsidian-local-office-preview-enhanced.git"
   }
 }

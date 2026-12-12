@@ -1,3 +1,5 @@
+> **Note:** This file documents the community-directory submission of the original *Local Office Preview* plugin by tndgyq. *Local Office Preview Enhanced* has not been submitted to the Obsidian community directory.
+
 # Obsidian Community Plugin Submission
 
 ## Repository

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.0.0 (Local Office Preview Enhanced)
+
+Local Office Preview 0.2.3 をベースにした派生版の初回リリース。
+
+### Added
+- `.xlsm`（マクロ有効 Excel ブック）の閲覧に対応。`.xlsx` と同じ高速プレビュー、シート切り替え、Copy Text、PDF Preview を利用可能。VBA は解凍・実行しない。
+- OneDrive のファイルオンデマンドへの配慮: 非同期読み込み、取得中の表示、120 秒のタイムアウト（自動リトライなし）、原因と対処方法の表示、手動の Retry ボタン。
+- 破損・空・暗号化ファイル、不正な XML の判別とエラーメッセージ。
+- エラー原因のコンソールログ出力（`[local-office-preview-enhanced]`）。
+- 自動結合テスト（`npm test`）。
+
+### Security
+- LibreOffice 変換を専用の一時プロファイルで実行（マクロ実行無効、マクロセキュリティ最高、VBA を実行可能コードとして読み込まない、リンク更新なし、読み込み時の再計算なし）。
+- Microsoft Office / WPS（COM）変換でマクロを強制無効化（`AutomationSecurity = 3`）、イベント無効、外部リンク更新なし（`UpdateLinks = 0`）。`.xlsm` はマクロを無効化できないアプリでは変換しない。
+- 変換用の一時ファイルを変換後に削除。中断で残った一時ファイルと 30 日以上前のキャッシュ PDF を起動時に削除。
+
+### Fixed
+- ふりがな（`rPh`）がセルの文字列に連結されて表示される問題。
+- 空行を含むシートで Copy Text が失敗する問題。
+- PDF 変換前に元ファイルを同期 API でコピーしていたため、取得待ちで UI が固まる可能性があった問題。
+- 同じファイルの PDF 変換が同時に実行され、作業ディレクトリが競合する可能性があった問題。
+
+### Changed
+- プラグイン ID / 名称 / ビュー種別 / 一時フォルダ名を `local-office-preview-enhanced` に変更（オリジナル版と共存インストール可能。ただし拡張子は先に読み込まれた方が登録する）。
+- 大きなシートは表示行数の上限までだけを解析し、シートは選択時に解析するよう変更（表示内容は同じ）。
+
+---
+
+以下はオリジナル版 Local Office Preview の履歴です。
+
 ## 0.2.3
 
 - Removed the redundant settings tab heading to match Obsidian community review guidance.
