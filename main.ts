@@ -15,6 +15,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import * as url from "url";
+import { isLanguageSetting, LanguageSetting, setLanguage, t } from "./i18n";
 
 // View type and plugin id differ from the original "Local Office Preview" so both
 // plugins can be installed side by side without a view-type collision.
@@ -43,13 +44,15 @@ interface LocalOfficePreviewSettings {
   autoConvertOffice: boolean;
   maxExcelRows: number;
   maxExcelColumns: number;
+  language: LanguageSetting;
 }
 
 const DEFAULT_SETTINGS: LocalOfficePreviewSettings = {
   sofficePath: "",
   autoConvertOffice: true,
   maxExcelRows: 300,
-  maxExcelColumns: 80
+  maxExcelColumns: 80,
+  language: "auto"
 };
 
 // When reading a file takes longer than this, the view explains that the OS may be
@@ -71,6 +74,7 @@ export default class LocalOfficePreviewPlugin extends Plugin {
 
   async onload() {
     this.settings = normalizeSettings(await this.loadData());
+    setLanguage(this.settings.language);
 
     this.registerView(VIEW_TYPE, (leaf) => new LocalOfficePreviewView(leaf, this));
     this.registerFileExtensions();
@@ -78,7 +82,7 @@ export default class LocalOfficePreviewPlugin extends Plugin {
 
     this.addCommand({
       id: "refresh-current-preview",
-      name: "Refresh current preview",
+      name: t("commandRefresh"),
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(LocalOfficePreviewView);
         if (!view || !view.file) return false;
@@ -90,13 +94,13 @@ export default class LocalOfficePreviewPlugin extends Plugin {
 
     this.addCommand({
       id: "clear-temp-cache",
-      name: "Clear temporary PDF cache",
+      name: t("commandClearCache"),
       callback: () => {
         const cacheDir = this.getCacheDir();
         if (fs.existsSync(cacheDir)) {
           fs.rmSync(cacheDir, { recursive: true, force: true });
         }
-        new Notice(`${PLUGIN_NAME} cache cleared.`);
+        new Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
       }
     });
 
@@ -142,6 +146,16 @@ export default class LocalOfficePreviewPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+  }
+
+  /** Re-renders open previews, e.g. after the display language changed. */
+  refreshOpenViews() {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof LocalOfficePreviewView && view.file) {
+        void view.renderFilePreview(view.file, { forcePdf: false });
+      }
+    }
   }
 
   registerFileExtensions() {
@@ -289,7 +303,7 @@ export default class LocalOfficePreviewPlugin extends Plugin {
       const data = await this.readWithTimeout(file, () => fs.promises.readFile(sourcePath), onSlow);
       if (data.byteLength === 0) {
         throw new FileAccessError(
-          "The file is empty (0 bytes).",
+          t("errorEmptyFile"),
           getFileAccessHint(sourcePath, "empty")
         );
       }
@@ -328,8 +342,8 @@ export default class LocalOfficePreviewPlugin extends Plugin {
 
       throw new Error(
         [
-          "Could not create a PDF preview.",
-          "Install LibreOffice, set the soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows.",
+          t("pdfFailed"),
+          t("pdfFailedHint"),
           ...errors
         ].join("\n")
       );
@@ -479,7 +493,7 @@ class LocalOfficePreviewView extends FileView {
     const toolbar = root.createDiv({ cls: "lop-toolbar" });
     const body = root.createDiv({ cls: "lop-body" });
     const status = toolbar.createDiv({ cls: "lop-status", text: file.path });
-    const copyButton = toolbar.createEl("button", { text: "Copy Text" });
+    const copyButton = toolbar.createEl("button", { text: t("buttonCopyText") });
     copyButton.addEventListener("click", () => {
       void this.copyFileText(file, copyButton, status);
     });
@@ -501,7 +515,7 @@ class LocalOfficePreviewView extends FileView {
     }
 
     if (PPT_EXTENSIONS.includes(extension) || WORD_EXTENSIONS.includes(extension)) {
-      const refreshButton = toolbar.createEl("button", { text: "Refresh PDF" });
+      const refreshButton = toolbar.createEl("button", { text: t("buttonRefreshPdf") });
       refreshButton.addEventListener("click", () => {
         void this.renderPdf(file, body, status, true);
       });
@@ -510,7 +524,7 @@ class LocalOfficePreviewView extends FileView {
       return;
     }
 
-    body.createDiv({ cls: "lop-error", text: `Unsupported file type: ${extension}` });
+    body.createDiv({ cls: "lop-error", text: t("unsupportedFileType", { extension }) });
   }
 
   async renderText(file: TFile, body: HTMLElement, status: HTMLElement, token: number) {
@@ -524,7 +538,7 @@ class LocalOfficePreviewView extends FileView {
       if (token !== this.renderToken) return;
       body.empty();
       body.createEl("pre", { cls: "lop-text", text });
-      status.setText(`Text preview: ${file.path}`);
+      status.setText(t("statusText", { path: file.path }));
     } catch (error) {
       if (token !== this.renderToken) return;
       body.empty();
@@ -552,13 +566,13 @@ class LocalOfficePreviewView extends FileView {
     body.empty();
     const seconds = Math.round(this.plugin.fileReadTimeoutMs / 1000);
     const waiting = body.createDiv({ cls: "lop-empty" });
-    waiting.createDiv({ text: "Waiting for the file to become available..." });
+    waiting.createDiv({ text: t("waitingTitle") });
     waiting.createDiv({
       text: isCloudSyncedPath(this.getFullPathSafe(file))
-        ? `This file looks like it is in OneDrive or another cloud folder. If it is online-only, the OS is downloading it now. The preview gives up after ${seconds} seconds.`
-        : `Reading the file is taking longer than usual. The preview gives up after ${seconds} seconds.`
+        ? t("waitingCloud", { seconds })
+        : t("waitingSlow", { seconds })
     });
-    status.setText(`Waiting for file: ${file.path}`);
+    status.setText(t("statusWaitingForFile", { path: file.path }));
   }
 
   getFullPathSafe(file: TFile): string {
@@ -570,23 +584,23 @@ class LocalOfficePreviewView extends FileView {
   }
 
   async copyFileText(file: TFile, button: HTMLButtonElement, status: HTMLElement) {
-    const originalText = button.textContent || "Copy Text";
-    button.textContent = "Copying...";
+    const originalText = button.textContent || t("buttonCopyText");
+    button.textContent = t("buttonCopying");
     button.disabled = true;
 
     try {
       const text = await this.extractCopyText(file);
       if (!text.trim()) {
-        new Notice("No copyable text found.");
+        new Notice(t("noticeNoCopyableText"));
         return;
       }
       await navigator.clipboard.writeText(text);
-      new Notice("Copied preview text.");
-      status.setText(`Copied text: ${file.path}`);
+      new Notice(t("noticeCopied"));
+      status.setText(t("statusCopied", { path: file.path }));
     } catch (error) {
       const message = getErrorMessage(error);
       new Notice(message);
-      status.setText(`Copy failed: ${message}`);
+      status.setText(t("statusCopyFailed", { message }));
     } finally {
       button.textContent = originalText;
       button.disabled = false;
@@ -614,7 +628,7 @@ class LocalOfficePreviewView extends FileView {
       return extractPptxText(new Uint8Array(await this.readFileBinary(file)));
     }
 
-    throw new Error("Copy Text currently supports TXT, LOG, XLSX, XLSM, DOCX, PPTX, and PPSX. Legacy DOC/XLS/PPT can still be copied from the PDF viewer when text selection is available.");
+    throw new Error(t("copyUnsupported"));
   }
 
   async renderExcel(
@@ -624,7 +638,7 @@ class LocalOfficePreviewView extends FileView {
     status: HTMLElement,
     extension: string
   ) {
-    const pdfButton = toolbar.createEl("button", { text: "PDF Preview" });
+    const pdfButton = toolbar.createEl("button", { text: t("buttonPdfPreview") });
     pdfButton.addEventListener("click", () => {
       void this.renderPdf(file, body, status, false);
     });
@@ -635,8 +649,8 @@ class LocalOfficePreviewView extends FileView {
     }
 
     body.empty();
-    body.createDiv({ cls: "lop-empty", text: "Loading workbook..." });
-    status.setText(`Excel fast preview: ${file.path}`);
+    body.createDiv({ cls: "lop-empty", text: t("loadingWorkbook") });
+    status.setText(t("statusExcel", { path: file.path }));
     const token = this.renderToken;
 
     try {
@@ -676,13 +690,13 @@ class LocalOfficePreviewView extends FileView {
   renderExcelSheet(body: HTMLElement, status: HTMLElement) {
     body.empty();
     if (!this.workbook || !this.selectedSheet) {
-      body.createDiv({ cls: "lop-empty", text: "This workbook has no visible sheets." });
+      body.createDiv({ cls: "lop-empty", text: t("noVisibleSheets") });
       return;
     }
 
     const sheet = this.workbook.sheets.find((candidate) => candidate.name === this.selectedSheet);
     if (!sheet) {
-      body.createDiv({ cls: "lop-empty", text: "Selected sheet could not be found." });
+      body.createDiv({ cls: "lop-empty", text: t("sheetNotFound") });
       return;
     }
 
@@ -696,7 +710,12 @@ class LocalOfficePreviewView extends FileView {
 
     body.createDiv({
       cls: "lop-sheet-info",
-      text: `${this.selectedSheet} · showing ${visibleRowCount}/${rowCount} rows · ${columnCount} columns`
+      text: t("sheetInfo", {
+        sheet: this.selectedSheet,
+        visible: visibleRowCount,
+        total: rowCount,
+        columns: columnCount
+      })
     });
 
     const tableWrap = body.createDiv({ cls: "lop-table-wrap" });
@@ -718,13 +737,13 @@ class LocalOfficePreviewView extends FileView {
       }
     }
 
-    status.setText(`Excel fast preview: ${this.file?.path ?? ""}`);
+    status.setText(t("statusExcel", { path: this.file?.path ?? "" }));
   }
 
   async renderDocx(file: TFile, body: HTMLElement, status: HTMLElement) {
     body.empty();
-    body.createDiv({ cls: "lop-empty", text: "Loading DOCX preview..." });
-    status.setText(`DOCX text preview: ${file.path}`);
+    body.createDiv({ cls: "lop-empty", text: t("loadingDocx") });
+    status.setText(t("statusDocx", { path: file.path }));
     const token = this.renderToken;
 
     try {
@@ -734,9 +753,9 @@ class LocalOfficePreviewView extends FileView {
       body.empty();
       body.createEl("pre", {
         cls: "lop-text lop-docx-text",
-        text: text || "(No extractable text found.)"
+        text: text || t("noExtractableText")
       });
-      status.setText(`DOCX text preview: ${file.path}`);
+      status.setText(t("statusDocx", { path: file.path }));
     } catch (error) {
       if (token !== this.renderToken) return;
       body.empty();
@@ -751,9 +770,9 @@ class LocalOfficePreviewView extends FileView {
     const hasCache = !force && this.plugin.hasPdfCache(file);
     body.createDiv({
       cls: "lop-empty",
-      text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
+      text: hasCache ? t("loadingCachedPdf") : t("convertingPdf")
     });
-    status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
+    status.setText(hasCache ? t("statusLoadingCachedPdf", { path: file.path }) : t("statusConverting", { path: file.path }));
 
     const run = () => {
       if (this.pdfRenderToken !== token) return;
@@ -770,9 +789,9 @@ class LocalOfficePreviewView extends FileView {
     const hasCache = !force && this.plugin.hasPdfCache(file);
     body.createDiv({
       cls: "lop-empty",
-      text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
+      text: hasCache ? t("loadingCachedPdf") : t("convertingPdf")
     });
-    status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
+    status.setText(hasCache ? t("statusLoadingCachedPdf", { path: file.path }) : t("statusConverting", { path: file.path }));
 
     try {
       const pdfPath = await this.plugin.convertOfficeToPdf(file, force, () => {
@@ -781,9 +800,9 @@ class LocalOfficePreviewView extends FileView {
         const seconds = Math.round(this.plugin.fileReadTimeoutMs / 1000);
         body.createDiv({
           cls: "lop-empty",
-          text: `Waiting for the file to become available... If it is online-only in OneDrive, the OS is downloading it now. The preview gives up after ${seconds} seconds.`
+          text: t("waitingPdf", { seconds })
         });
-        status.setText(`Waiting for file: ${file.path}`);
+        status.setText(t("statusWaitingForFile", { path: file.path }));
       });
       if (token !== this.pdfRenderToken) return;
       const pdfUrl = this.createPdfObjectUrl(pdfPath);
@@ -795,7 +814,7 @@ class LocalOfficePreviewView extends FileView {
         }
       });
       iframe.setAttr("title", `${file.basename}.pdf`);
-      status.setText(`PDF preview: ${path.basename(pdfPath)}`);
+      status.setText(t("statusPdf", { name: path.basename(pdfPath) }));
     } catch (error) {
       if (token !== this.pdfRenderToken) return;
       body.empty();
@@ -822,15 +841,15 @@ class LocalOfficePreviewView extends FileView {
   renderError(body: HTMLElement, status: HTMLElement, error: unknown, file?: TFile) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[${PLUGIN_ID}] Preview failed${file ? ` for ${file.path}` : ""}.`, error);
-    status.setText("Preview failed");
+    status.setText(t("statusPreviewFailed"));
     const container = body.createDiv({ cls: "lop-error" });
-    container.createDiv({ text: "Preview failed." });
+    container.createDiv({ text: t("previewFailed") });
     container.createEl("p", { text: message });
     if (error instanceof FileAccessError || error instanceof WorkbookFormatError) {
       container.createEl("p", { text: error.hint });
     } else {
       container.createEl("p", {
-        text: "For PPT, Word, legacy .xls, and Excel PDF preview, install LibreOffice, set the full soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows."
+        text: t("converterHint")
       });
       container.createEl("code", {
         text: "C:\\Program Files\\LibreOffice\\program\\soffice.exe"
@@ -838,7 +857,7 @@ class LocalOfficePreviewView extends FileView {
     }
     if (file) {
       // Manual retry only; the plugin never retries on its own.
-      const retryButton = container.createEl("button", { text: "Retry" });
+      const retryButton = container.createEl("button", { text: t("buttonRetry") });
       retryButton.addEventListener("click", () => {
         this.workbook = null;
         this.binaryLoad = null;
@@ -861,8 +880,26 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName("LibreOffice soffice path")
-      .setDesc("Leave empty to auto-detect. Set the full path if PDF conversion fails.")
+      .setName(t("settingLanguage"))
+      .setDesc(t("settingLanguageDesc"))
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("auto", t("languageAuto"))
+          .addOption("en", "English")
+          .addOption("ja", "日本語")
+          .setValue(this.plugin.settings.language)
+          .onChange(async (value) => {
+            this.plugin.settings.language = isLanguageSetting(value) ? value : DEFAULT_SETTINGS.language;
+            setLanguage(this.plugin.settings.language);
+            await this.plugin.saveSettings();
+            this.display();
+            this.plugin.refreshOpenViews();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName(t("settingSofficePath"))
+      .setDesc(t("settingSofficePathDesc"))
       .addText((text) =>
         text
           .setPlaceholder("C:\\Program Files\\LibreOffice\\program\\soffice.exe")
@@ -874,8 +911,8 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Excel fast preview row limit")
-      .setDesc("Limits rows rendered in Obsidian for performance.")
+      .setName(t("settingRowLimit"))
+      .setDesc(t("settingRowLimitDesc"))
       .addText((text) =>
         text
           .setPlaceholder("300")
@@ -887,8 +924,8 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Excel fast preview column limit")
-      .setDesc("Limits columns rendered in Obsidian for performance.")
+      .setName(t("settingColumnLimit"))
+      .setDesc(t("settingColumnLimitDesc"))
       .addText((text) =>
         text
           .setPlaceholder("80")
@@ -900,7 +937,7 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
       );
 
     containerEl.createEl("p", {
-      text: "The plugin is read-only, does not make network requests, and stores PDF previews in the system temp directory instead of your vault."
+      text: t("settingsFooter")
     });
   }
 }
@@ -1079,7 +1116,7 @@ function readWithTimeout<T>(
       // The pending OS read cannot be cancelled, but the view is released and no retry is made.
       const seconds = Math.round(timeoutMs / 1000);
       const error = new FileAccessError(
-        `Reading the file did not finish within ${seconds} seconds.`,
+        t("errorTimeout", { seconds }),
         getFileAccessHint(fullPath, "timeout"),
         "TIMEOUT"
       );
@@ -1131,17 +1168,17 @@ function toFileAccessError(error: unknown, fullPath: string): Error {
     case "ENOENT":
     case "ENOTDIR":
       problem = "missing";
-      summary = "The file was not found on disk.";
+      summary = t("errorMissing");
       break;
     case "EACCES":
     case "EPERM":
       problem = "denied";
-      summary = "Access to the file was denied.";
+      summary = t("errorDenied");
       break;
     case "EBUSY":
     case "ETXTBSY":
       problem = "busy";
-      summary = "The file is locked by another program.";
+      summary = t("errorBusy");
       break;
     case "ETIMEDOUT":
     case "EIO":
@@ -1155,15 +1192,15 @@ function toFileAccessError(error: unknown, fullPath: string): Error {
     case "ECONNRESET":
     case "EAGAIN":
       problem = "cloud";
-      summary = "The operating system could not provide the file contents.";
+      summary = t("errorCloud");
       break;
     default:
       if (/cloud|provider|offline|network/i.test(message)) {
         problem = "cloud";
-        summary = "The operating system could not provide the file contents.";
+        summary = t("errorCloud");
       } else if (code) {
         problem = "other";
-        summary = "The file could not be read.";
+        summary = t("errorOther");
       } else {
         // Not a file-system error (e.g. a bug); keep it unchanged.
         return error instanceof Error ? error : new Error(message);
@@ -1175,36 +1212,24 @@ function toFileAccessError(error: unknown, fullPath: string): Error {
 
 function getFileAccessHint(fullPath: string, problem: FileAccessProblem): string {
   const cloud = isCloudSyncedPath(fullPath);
-  const keepOnDevice = process.platform === "darwin"
-    ? "In Finder, right-click the file and choose \"Keep Downloaded\" (or \"Always Keep on This Device\")"
-    : "In File Explorer, right-click the file and choose \"Always keep on this device\"";
-  const cloudSteps = `Make sure OneDrive is running, signed in and online, and that syncing is not paused. ${keepOnDevice}, wait until the download finishes, then press Retry.`;
+  const keepOnDevice = process.platform === "darwin" ? t("keepOnDeviceMac") : t("keepOnDeviceWin");
+  const cloudSteps = t("cloudSteps", { keepOnDevice });
 
   switch (problem) {
     case "timeout":
-      return cloud
-        ? `The file may still be downloading from OneDrive, or OneDrive may be offline or paused. ${cloudSteps}`
-        : "The disk or network drive did not respond in time. Check that the drive is available, then press Retry.";
+      return cloud ? t("hintTimeoutCloud", { cloudSteps }) : t("hintTimeoutLocal");
     case "missing":
-      return cloud
-        ? "The file may have been moved, renamed or deleted by OneDrive synchronization. Check the file in File Explorer/Finder and wait for OneDrive to finish syncing."
-        : "The file may have been moved, renamed or deleted outside Obsidian.";
+      return cloud ? t("hintMissingCloud") : t("hintMissingLocal");
     case "denied":
-      return cloud
-        ? `OneDrive or the operating system blocked access to the file. ${cloudSteps}`
-        : "Check the file permissions, and that no security software is blocking Obsidian.";
+      return cloud ? t("hintDeniedCloud", { cloudSteps }) : t("hintDeniedLocal");
     case "busy":
-      return "Close the file in Excel or other programs (or wait for OneDrive to finish syncing it), then press Retry.";
+      return t("hintBusy");
     case "cloud":
-      return cloud
-        ? `The online-only file could not be downloaded. ${cloudSteps}`
-        : "The disk, network drive or cloud provider reported an I/O error. Check that the storage is available, then press Retry.";
+      return cloud ? t("hintCloudCloud", { cloudSteps }) : t("hintCloudLocal");
     case "empty":
-      return cloud
-        ? "The file has no content yet. It may not be synchronized by OneDrive. Wait for synchronization to finish, then press Retry."
-        : "The file has no content.";
+      return cloud ? t("hintEmptyCloud") : t("hintEmptyLocal");
     default:
-      return cloud ? cloudSteps : "Check that the file can be opened in its native application, then press Retry.";
+      return cloud ? cloudSteps : t("hintOtherLocal");
   }
 }
 
@@ -1565,8 +1590,8 @@ function readZipText(zip: Record<string, Uint8Array>, key: string): string {
   const entry = zip[key];
   if (!entry) {
     throw new WorkbookFormatError(
-      `Missing XLSX entry: ${key}`,
-      "The file is not a complete Excel workbook. It may be corrupted, partially synced, or saved in a different format."
+      t("workbookMissingEntry", { entry: key }),
+      t("workbookMissingEntryHint")
     );
   }
   return strFromU8(entry);
@@ -1576,8 +1601,8 @@ function parseXml(xml: string): Document {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   if (doc.getElementsByTagName("parsererror").length > 0) {
     throw new WorkbookFormatError(
-      "The file contains malformed XML.",
-      "The file may be corrupted or incompletely synced. Open it in Excel to repair it, or wait until synchronization finishes and press Retry."
+      t("workbookMalformedXml"),
+      t("workbookMalformedXmlHint")
     );
   }
   return doc;
@@ -1587,23 +1612,23 @@ function parseXml(xml: string): Document {
 function unzipOfficePackage(bytes: Uint8Array, include: (name: string) => boolean): Record<string, Uint8Array> {
   if (bytes.byteLength === 0) {
     throw new WorkbookFormatError(
-      "The file is empty (0 bytes).",
-      "If the file is stored in OneDrive, it may not be synchronized yet. Wait for synchronization to finish, or re-save the file in Excel, then press Retry."
+      t("workbookEmpty"),
+      t("workbookEmptyHint")
     );
   }
   // Encrypted (password-protected) Office files and legacy .xls are OLE compound files.
   if (bytes.byteLength >= 4 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
     throw new WorkbookFormatError(
-      "The file is not an Office Open XML (ZIP) workbook. It is probably password-protected (encrypted) or a legacy .xls file with a different extension.",
-      "Fast preview cannot read encrypted workbooks. Remove the password in Excel, or use PDF Preview if the file is a renamed legacy workbook."
+      t("workbookEncrypted"),
+      t("workbookEncryptedHint")
     );
   }
   try {
     return unzipSync(bytes, { filter: (entry) => include(entry.name) });
   } catch (error) {
     throw new WorkbookFormatError(
-      `The file could not be read as an Excel workbook (${getErrorMessage(error)}).`,
-      "The file may be corrupted or incompletely downloaded. Check that it opens in Excel; if it is stored in OneDrive, wait for synchronization to finish and press Retry."
+      t("workbookUnreadable", { detail: getErrorMessage(error) }),
+      t("workbookUnreadableHint")
     );
   }
 }
@@ -1681,7 +1706,8 @@ function normalizeSettings(value: unknown): LocalOfficePreviewSettings {
       ? source.autoConvertOffice
       : DEFAULT_SETTINGS.autoConvertOffice,
     maxExcelRows: parsePositiveIntegerValue(source.maxExcelRows, DEFAULT_SETTINGS.maxExcelRows),
-    maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns)
+    maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns),
+    language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language
   };
 }
 

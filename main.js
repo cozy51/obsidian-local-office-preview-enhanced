@@ -277,16 +277,16 @@ var inflt = function(dat, st, buf, dict) {
       var type = bits(dat, pos + 1, 3);
       pos += 3;
       if (!type) {
-        var s = shft(pos) + 4, l = dat[s - 4] | dat[s - 3] << 8, t = s + l;
-        if (t > sl) {
+        var s = shft(pos) + 4, l = dat[s - 4] | dat[s - 3] << 8, t2 = s + l;
+        if (t2 > sl) {
           if (noSt)
             err(0);
           break;
         }
         if (resize)
           cbuf(bt + l);
-        buf.set(dat.subarray(s, t), bt);
-        st.b = bt += l, st.p = pos = t * 8, st.f = final;
+        buf.set(dat.subarray(s, t2), bt);
+        st.b = bt += l, st.p = pos = t2 * 8, st.f = final;
         continue;
       } else if (type == 1)
         lm = flrm, dm = fdrm, lbt = 9, dbt = 5;
@@ -520,6 +520,206 @@ var fs = __toESM(require("fs"), 1);
 var os = __toESM(require("os"), 1);
 var path = __toESM(require("path"), 1);
 var url = __toESM(require("url"), 1);
+
+// i18n.ts
+var en = {
+  // Commands and notices
+  commandRefresh: "Refresh current preview",
+  commandClearCache: "Clear temporary PDF cache",
+  noticeCacheCleared: "{plugin} cache cleared.",
+  noticeNoCopyableText: "No copyable text found.",
+  noticeCopied: "Copied preview text.",
+  // Toolbar
+  buttonCopyText: "Copy Text",
+  buttonCopying: "Copying...",
+  buttonPdfPreview: "PDF Preview",
+  buttonRefreshPdf: "Refresh PDF",
+  buttonRetry: "Retry",
+  // Status line and body
+  unsupportedFileType: "Unsupported file type: {extension}",
+  statusText: "Text preview: {path}",
+  statusWaitingForFile: "Waiting for file: {path}",
+  statusCopied: "Copied text: {path}",
+  statusCopyFailed: "Copy failed: {message}",
+  statusExcel: "Excel fast preview: {path}",
+  statusDocx: "DOCX text preview: {path}",
+  statusLoadingCachedPdf: "Loading cached PDF: {path}",
+  statusConverting: "Converting: {path}",
+  statusPdf: "PDF preview: {name}",
+  statusPreviewFailed: "Preview failed",
+  waitingTitle: "Waiting for the file to become available...",
+  waitingCloud: "This file looks like it is in OneDrive or another cloud folder. If it is online-only, the OS is downloading it now. The preview gives up after {seconds} seconds.",
+  waitingSlow: "Reading the file is taking longer than usual. The preview gives up after {seconds} seconds.",
+  waitingPdf: "Waiting for the file to become available... If it is online-only in OneDrive, the OS is downloading it now. The preview gives up after {seconds} seconds.",
+  loadingWorkbook: "Loading workbook...",
+  loadingDocx: "Loading DOCX preview...",
+  loadingCachedPdf: "Loading cached PDF preview...",
+  convertingPdf: "Converting locally to PDF...",
+  noVisibleSheets: "This workbook has no visible sheets.",
+  sheetNotFound: "Selected sheet could not be found.",
+  sheetInfo: "{sheet} \xB7 showing {visible}/{total} rows \xB7 {columns} columns",
+  noExtractableText: "(No extractable text found.)",
+  copyUnsupported: "Copy Text currently supports TXT, LOG, XLSX, XLSM, DOCX, PPTX, and PPSX. Legacy DOC/XLS/PPT can still be copied from the PDF viewer when text selection is available.",
+  previewFailed: "Preview failed.",
+  converterHint: "For PPT, Word, legacy .xls, and Excel PDF preview, install LibreOffice, set the full soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows.",
+  // PDF conversion
+  pdfFailed: "Could not create a PDF preview.",
+  pdfFailedHint: "Install LibreOffice, set the soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows.",
+  // Settings
+  settingLanguage: "Language",
+  settingLanguageDesc: `Display language of this plugin. "Auto" follows Obsidian's language. Command names change after restarting Obsidian.`,
+  languageAuto: "Auto (follow Obsidian)",
+  settingSofficePath: "LibreOffice soffice path",
+  settingSofficePathDesc: "Leave empty to auto-detect. Set the full path if PDF conversion fails.",
+  settingRowLimit: "Excel fast preview row limit",
+  settingRowLimitDesc: "Limits rows rendered in Obsidian for performance.",
+  settingColumnLimit: "Excel fast preview column limit",
+  settingColumnLimitDesc: "Limits columns rendered in Obsidian for performance.",
+  settingsFooter: "The plugin is read-only, does not make network requests, and stores PDF previews in the system temp directory instead of your vault.",
+  // File access problems
+  errorTimeout: "Reading the file did not finish within {seconds} seconds.",
+  errorMissing: "The file was not found on disk.",
+  errorDenied: "Access to the file was denied.",
+  errorBusy: "The file is locked by another program.",
+  errorCloud: "The operating system could not provide the file contents.",
+  errorOther: "The file could not be read.",
+  errorEmptyFile: "The file is empty (0 bytes).",
+  keepOnDeviceMac: 'In Finder, right-click the file and choose "Keep Downloaded" (or "Always Keep on This Device")',
+  keepOnDeviceWin: 'In File Explorer, right-click the file and choose "Always keep on this device"',
+  cloudSteps: "Make sure OneDrive is running, signed in and online, and that syncing is not paused. {keepOnDevice}, wait until the download finishes, then press Retry.",
+  hintTimeoutCloud: "The file may still be downloading from OneDrive, or OneDrive may be offline or paused. {cloudSteps}",
+  hintTimeoutLocal: "The disk or network drive did not respond in time. Check that the drive is available, then press Retry.",
+  hintMissingCloud: "The file may have been moved, renamed or deleted by OneDrive synchronization. Check the file in File Explorer/Finder and wait for OneDrive to finish syncing.",
+  hintMissingLocal: "The file may have been moved, renamed or deleted outside Obsidian.",
+  hintDeniedCloud: "OneDrive or the operating system blocked access to the file. {cloudSteps}",
+  hintDeniedLocal: "Check the file permissions, and that no security software is blocking Obsidian.",
+  hintBusy: "Close the file in Excel or other programs (or wait for OneDrive to finish syncing it), then press Retry.",
+  hintCloudCloud: "The online-only file could not be downloaded. {cloudSteps}",
+  hintCloudLocal: "The disk, network drive or cloud provider reported an I/O error. Check that the storage is available, then press Retry.",
+  hintEmptyCloud: "The file has no content yet. It may not be synchronized by OneDrive. Wait for synchronization to finish, then press Retry.",
+  hintEmptyLocal: "The file has no content.",
+  hintOtherLocal: "Check that the file can be opened in its native application, then press Retry.",
+  // Workbook format problems
+  workbookMissingEntry: "Missing XLSX entry: {entry}",
+  workbookMissingEntryHint: "The file is not a complete Excel workbook. It may be corrupted, partially synced, or saved in a different format.",
+  workbookMalformedXml: "The file contains malformed XML.",
+  workbookMalformedXmlHint: "The file may be corrupted or incompletely synced. Open it in Excel to repair it, or wait until synchronization finishes and press Retry.",
+  workbookEmpty: "The file is empty (0 bytes).",
+  workbookEmptyHint: "If the file is stored in OneDrive, it may not be synchronized yet. Wait for synchronization to finish, or re-save the file in Excel, then press Retry.",
+  workbookEncrypted: "The file is not an Office Open XML (ZIP) workbook. It is probably password-protected (encrypted) or a legacy .xls file with a different extension.",
+  workbookEncryptedHint: "Fast preview cannot read encrypted workbooks. Remove the password in Excel, or use PDF Preview if the file is a renamed legacy workbook.",
+  workbookUnreadable: "The file could not be read as an Excel workbook ({detail}).",
+  workbookUnreadableHint: "The file may be corrupted or incompletely downloaded. Check that it opens in Excel; if it is stored in OneDrive, wait for synchronization to finish and press Retry."
+};
+var ja = {
+  commandRefresh: "\u73FE\u5728\u306E\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u66F4\u65B0",
+  commandClearCache: "\u4E00\u6642PDF\u30AD\u30E3\u30C3\u30B7\u30E5\u3092\u524A\u9664",
+  noticeCacheCleared: "{plugin} \u306E\u30AD\u30E3\u30C3\u30B7\u30E5\u3092\u524A\u9664\u3057\u307E\u3057\u305F\u3002",
+  noticeNoCopyableText: "\u30B3\u30D4\u30FC\u3067\u304D\u308B\u30C6\u30AD\u30B9\u30C8\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002",
+  noticeCopied: "\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u30C6\u30AD\u30B9\u30C8\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F\u3002",
+  buttonCopyText: "\u30C6\u30AD\u30B9\u30C8\u3092\u30B3\u30D4\u30FC",
+  buttonCopying: "\u30B3\u30D4\u30FC\u4E2D...",
+  buttonPdfPreview: "PDF\u30D7\u30EC\u30D3\u30E5\u30FC",
+  buttonRefreshPdf: "PDF\u3092\u518D\u751F\u6210",
+  buttonRetry: "\u518D\u8A66\u884C",
+  unsupportedFileType: "\u5BFE\u5FDC\u3057\u3066\u3044\u306A\u3044\u30D5\u30A1\u30A4\u30EB\u5F62\u5F0F\u3067\u3059: {extension}",
+  statusText: "\u30C6\u30AD\u30B9\u30C8\u30D7\u30EC\u30D3\u30E5\u30FC: {path}",
+  statusWaitingForFile: "\u30D5\u30A1\u30A4\u30EB\u306E\u53D6\u5F97\u5F85\u3061: {path}",
+  statusCopied: "\u30C6\u30AD\u30B9\u30C8\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F: {path}",
+  statusCopyFailed: "\u30B3\u30D4\u30FC\u306B\u5931\u6557\u3057\u307E\u3057\u305F: {message}",
+  statusExcel: "Excel \u9AD8\u901F\u30D7\u30EC\u30D3\u30E5\u30FC: {path}",
+  statusDocx: "DOCX \u30C6\u30AD\u30B9\u30C8\u30D7\u30EC\u30D3\u30E5\u30FC: {path}",
+  statusLoadingCachedPdf: "\u30AD\u30E3\u30C3\u30B7\u30E5\u6E08\u307FPDF\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D: {path}",
+  statusConverting: "\u5909\u63DB\u4E2D: {path}",
+  statusPdf: "PDF\u30D7\u30EC\u30D3\u30E5\u30FC: {name}",
+  statusPreviewFailed: "\u30D7\u30EC\u30D3\u30E5\u30FC\u306B\u5931\u6557\u3057\u307E\u3057\u305F",
+  waitingTitle: "\u30D5\u30A1\u30A4\u30EB\u304C\u5229\u7528\u53EF\u80FD\u306B\u306A\u308B\u306E\u3092\u5F85\u3063\u3066\u3044\u307E\u3059...",
+  waitingCloud: "\u3053\u306E\u30D5\u30A1\u30A4\u30EB\u306F OneDrive \u306A\u3069\u306E\u30AF\u30E9\u30A6\u30C9\u30D5\u30A9\u30EB\u30C0\u30FC\u306B\u3042\u308B\u3088\u3046\u3067\u3059\u3002\u30AA\u30F3\u30E9\u30A4\u30F3\u306E\u307F\u306E\u30D5\u30A1\u30A4\u30EB\u306E\u5834\u5408\u3001OS \u304C\u73FE\u5728\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u3057\u3066\u3044\u307E\u3059\u3002{seconds} \u79D2\u7D4C\u3063\u3066\u3082\u53D6\u5F97\u3067\u304D\u306A\u3044\u5834\u5408\u306F\u4E2D\u6B62\u3057\u307E\u3059\u3002",
+  waitingSlow: "\u30D5\u30A1\u30A4\u30EB\u306E\u8AAD\u307F\u8FBC\u307F\u306B\u901A\u5E38\u3088\u308A\u6642\u9593\u304C\u304B\u304B\u3063\u3066\u3044\u307E\u3059\u3002{seconds} \u79D2\u7D4C\u3063\u3066\u3082\u8AAD\u307F\u8FBC\u3081\u306A\u3044\u5834\u5408\u306F\u4E2D\u6B62\u3057\u307E\u3059\u3002",
+  waitingPdf: "\u30D5\u30A1\u30A4\u30EB\u304C\u5229\u7528\u53EF\u80FD\u306B\u306A\u308B\u306E\u3092\u5F85\u3063\u3066\u3044\u307E\u3059... OneDrive \u306E\u30AA\u30F3\u30E9\u30A4\u30F3\u306E\u307F\u306E\u30D5\u30A1\u30A4\u30EB\u306E\u5834\u5408\u3001OS \u304C\u73FE\u5728\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u3057\u3066\u3044\u307E\u3059\u3002{seconds} \u79D2\u7D4C\u3063\u3066\u3082\u53D6\u5F97\u3067\u304D\u306A\u3044\u5834\u5408\u306F\u4E2D\u6B62\u3057\u307E\u3059\u3002",
+  loadingWorkbook: "\u30D6\u30C3\u30AF\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D...",
+  loadingDocx: "DOCX \u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D...",
+  loadingCachedPdf: "\u30AD\u30E3\u30C3\u30B7\u30E5\u6E08\u307F\u306EPDF\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D...",
+  convertingPdf: "\u30ED\u30FC\u30AB\u30EB\u3067PDF\u306B\u5909\u63DB\u4E2D...",
+  noVisibleSheets: "\u3053\u306E\u30D6\u30C3\u30AF\u306B\u306F\u8868\u793A\u3067\u304D\u308B\u30B7\u30FC\u30C8\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  sheetNotFound: "\u9078\u629E\u3057\u305F\u30B7\u30FC\u30C8\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002",
+  sheetInfo: "{sheet} \xB7 {total} \u884C\u4E2D {visible} \u884C\u3092\u8868\u793A \xB7 {columns} \u5217",
+  noExtractableText: "\uFF08\u62BD\u51FA\u3067\u304D\u308B\u30C6\u30AD\u30B9\u30C8\u304C\u3042\u308A\u307E\u305B\u3093\uFF09",
+  copyUnsupported: "\u30C6\u30AD\u30B9\u30C8\u306E\u30B3\u30D4\u30FC\u306F TXT\u3001LOG\u3001XLSX\u3001XLSM\u3001DOCX\u3001PPTX\u3001PPSX \u306B\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u3059\u3002\u65E7\u5F62\u5F0F\u306E DOC/XLS/PPT \u306F\u3001PDF \u30D3\u30E5\u30FC\u30A2\u3067\u30C6\u30AD\u30B9\u30C8\u3092\u9078\u629E\u3067\u304D\u308B\u5834\u5408\u306F\u305D\u3053\u304B\u3089\u30B3\u30D4\u30FC\u3067\u304D\u307E\u3059\u3002",
+  previewFailed: "\u30D7\u30EC\u30D3\u30E5\u30FC\u306B\u5931\u6557\u3057\u307E\u3057\u305F\u3002",
+  converterHint: "PowerPoint\u3001Word\u3001\u65E7\u5F62\u5F0F .xls\u3001Excel \u306E PDF \u30D7\u30EC\u30D3\u30E5\u30FC\u306B\u306F\u3001LibreOffice \u3092\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3057\u3066\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u3067 soffice.exe \u306E\u30D5\u30EB\u30D1\u30B9\u3092\u6307\u5B9A\u3059\u308B\u304B\u3001Windows \u3067\u306F WPS / Microsoft Office \u3092\u4F7F\u7528\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  pdfFailed: "PDF\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u4F5C\u6210\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  pdfFailedHint: "LibreOffice \u3092\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3057\u3066\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u3067 soffice.exe \u306E\u30D1\u30B9\u3092\u6307\u5B9A\u3059\u308B\u304B\u3001Windows \u3067\u306F WPS / Microsoft Office \u3092\u4F7F\u7528\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  settingLanguage: "\u8868\u793A\u8A00\u8A9E",
+  settingLanguageDesc: "\u3053\u306E\u30D7\u30E9\u30B0\u30A4\u30F3\u306E\u8868\u793A\u8A00\u8A9E\u3067\u3059\u3002\u300C\u81EA\u52D5\u300D\u306F Obsidian \u306E\u8A00\u8A9E\u8A2D\u5B9A\u306B\u5408\u308F\u305B\u307E\u3059\u3002\u30B3\u30DE\u30F3\u30C9\u540D\u306F Obsidian \u306E\u518D\u8D77\u52D5\u5F8C\u306B\u5207\u308A\u66FF\u308F\u308A\u307E\u3059\u3002",
+  languageAuto: "\u81EA\u52D5\uFF08Obsidian \u306B\u5408\u308F\u305B\u308B\uFF09",
+  settingSofficePath: "LibreOffice soffice \u306E\u30D1\u30B9",
+  settingSofficePathDesc: "\u7A7A\u6B04\u306E\u5834\u5408\u306F\u81EA\u52D5\u691C\u51FA\u3057\u307E\u3059\u3002PDF \u5909\u63DB\u306B\u5931\u6557\u3059\u308B\u5834\u5408\u306F\u30D5\u30EB\u30D1\u30B9\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  settingRowLimit: "Excel \u9AD8\u901F\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u6700\u5927\u884C\u6570",
+  settingRowLimitDesc: "\u30D1\u30D5\u30A9\u30FC\u30DE\u30F3\u30B9\u306E\u305F\u3081\u3001Obsidian \u306B\u8868\u793A\u3059\u308B\u884C\u6570\u3092\u5236\u9650\u3057\u307E\u3059\u3002",
+  settingColumnLimit: "Excel \u9AD8\u901F\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u6700\u5927\u5217\u6570",
+  settingColumnLimitDesc: "\u30D1\u30D5\u30A9\u30FC\u30DE\u30F3\u30B9\u306E\u305F\u3081\u3001Obsidian \u306B\u8868\u793A\u3059\u308B\u5217\u6570\u3092\u5236\u9650\u3057\u307E\u3059\u3002",
+  settingsFooter: "\u3053\u306E\u30D7\u30E9\u30B0\u30A4\u30F3\u306F\u95B2\u89A7\u5C02\u7528\u3067\u3001\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u901A\u4FE1\u3092\u884C\u3044\u307E\u305B\u3093\u3002PDF \u30D7\u30EC\u30D3\u30E5\u30FC\u306F Vault \u3067\u306F\u306A\u304F\u30B7\u30B9\u30C6\u30E0\u306E\u4E00\u6642\u30D5\u30A9\u30EB\u30C0\u30FC\u306B\u4FDD\u5B58\u3057\u307E\u3059\u3002",
+  errorTimeout: "{seconds} \u79D2\u4EE5\u5185\u306B\u30D5\u30A1\u30A4\u30EB\u306E\u8AAD\u307F\u8FBC\u307F\u304C\u5B8C\u4E86\u3057\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  errorMissing: "\u30D5\u30A1\u30A4\u30EB\u304C\u30C7\u30A3\u30B9\u30AF\u4E0A\u306B\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002",
+  errorDenied: "\u30D5\u30A1\u30A4\u30EB\u3078\u306E\u30A2\u30AF\u30BB\u30B9\u304C\u62D2\u5426\u3055\u308C\u307E\u3057\u305F\u3002",
+  errorBusy: "\u30D5\u30A1\u30A4\u30EB\u304C\u5225\u306E\u30D7\u30ED\u30B0\u30E9\u30E0\u306B\u3088\u3063\u3066\u30ED\u30C3\u30AF\u3055\u308C\u3066\u3044\u307E\u3059\u3002",
+  errorCloud: "OS \u304C\u30D5\u30A1\u30A4\u30EB\u306E\u5185\u5BB9\u3092\u53D6\u5F97\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  errorOther: "\u30D5\u30A1\u30A4\u30EB\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  errorEmptyFile: "\u30D5\u30A1\u30A4\u30EB\u304C\u7A7A\u3067\u3059\uFF080 \u30D0\u30A4\u30C8\uFF09\u3002",
+  keepOnDeviceMac: "Finder \u3067\u30D5\u30A1\u30A4\u30EB\u3092\u53F3\u30AF\u30EA\u30C3\u30AF\u3057\u3066\u300C\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u3092\u7DAD\u6301\u300D\uFF08\u307E\u305F\u306F\u300C\u3053\u306E\u30C7\u30D0\u30A4\u30B9\u306B\u5E38\u306B\u4FDD\u6301\u300D\uFF09\u3092\u9078\u3073",
+  keepOnDeviceWin: "\u30A8\u30AF\u30B9\u30D7\u30ED\u30FC\u30E9\u30FC\u3067\u30D5\u30A1\u30A4\u30EB\u3092\u53F3\u30AF\u30EA\u30C3\u30AF\u3057\u3066\u300C\u3053\u306E\u30C7\u30D0\u30A4\u30B9\u4E0A\u306B\u5E38\u306B\u4FDD\u6301\u3059\u308B\u300D\u3092\u9078\u3073",
+  cloudSteps: "OneDrive \u304C\u8D77\u52D5\u30FB\u30B5\u30A4\u30F3\u30A4\u30F3\u6E08\u307F\u3067\u30AA\u30F3\u30E9\u30A4\u30F3\u3067\u3042\u308B\u3053\u3068\u3001\u540C\u671F\u304C\u4E00\u6642\u505C\u6B62\u3055\u308C\u3066\u3044\u306A\u3044\u3053\u3068\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002{keepOnDevice}\u3001\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u306E\u5B8C\u4E86\u3092\u5F85\u3063\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  hintTimeoutCloud: "\u30D5\u30A1\u30A4\u30EB\u3092 OneDrive \u304B\u3089\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u4E2D\u304B\u3001OneDrive \u304C\u30AA\u30D5\u30E9\u30A4\u30F3\u307E\u305F\u306F\u4E00\u6642\u505C\u6B62\u4E2D\u306E\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002{cloudSteps}",
+  hintTimeoutLocal: "\u30C7\u30A3\u30B9\u30AF\u307E\u305F\u306F\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30C9\u30E9\u30A4\u30D6\u304C\u6642\u9593\u5185\u306B\u5FDC\u7B54\u3057\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30C9\u30E9\u30A4\u30D6\u304C\u5229\u7528\u53EF\u80FD\u304B\u78BA\u8A8D\u3057\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  hintMissingCloud: "OneDrive \u306E\u540C\u671F\u306B\u3088\u3063\u3066\u30D5\u30A1\u30A4\u30EB\u304C\u79FB\u52D5\u30FB\u540D\u524D\u5909\u66F4\u30FB\u524A\u9664\u3055\u308C\u305F\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002\u30A8\u30AF\u30B9\u30D7\u30ED\u30FC\u30E9\u30FC\uFF0FFinder \u3067\u30D5\u30A1\u30A4\u30EB\u3092\u78BA\u8A8D\u3057\u3001OneDrive \u306E\u540C\u671F\u5B8C\u4E86\u3092\u5F85\u3063\u3066\u304F\u3060\u3055\u3044\u3002",
+  hintMissingLocal: "Obsidian \u306E\u5916\u90E8\u3067\u30D5\u30A1\u30A4\u30EB\u304C\u79FB\u52D5\u30FB\u540D\u524D\u5909\u66F4\u30FB\u524A\u9664\u3055\u308C\u305F\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002",
+  hintDeniedCloud: "OneDrive \u307E\u305F\u306F OS \u304C\u30D5\u30A1\u30A4\u30EB\u3078\u306E\u30A2\u30AF\u30BB\u30B9\u3092\u30D6\u30ED\u30C3\u30AF\u3057\u307E\u3057\u305F\u3002{cloudSteps}",
+  hintDeniedLocal: "\u30D5\u30A1\u30A4\u30EB\u306E\u30A2\u30AF\u30BB\u30B9\u6A29\u3068\u3001\u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u30BD\u30D5\u30C8\u304C Obsidian \u3092\u30D6\u30ED\u30C3\u30AF\u3057\u3066\u3044\u306A\u3044\u304B\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  hintBusy: "Excel \u306A\u3069\u306E\u30D7\u30ED\u30B0\u30E9\u30E0\u3067\u30D5\u30A1\u30A4\u30EB\u3092\u9589\u3058\u308B\uFF08\u307E\u305F\u306F OneDrive \u306E\u540C\u671F\u5B8C\u4E86\u3092\u5F85\u3064\uFF09\u3068\u3001\u300C\u518D\u8A66\u884C\u300D\u3067\u8868\u793A\u3067\u304D\u307E\u3059\u3002",
+  hintCloudCloud: "\u30AA\u30F3\u30E9\u30A4\u30F3\u306E\u307F\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002{cloudSteps}",
+  hintCloudLocal: "\u30C7\u30A3\u30B9\u30AF\u3001\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30C9\u30E9\u30A4\u30D6\u3001\u307E\u305F\u306F\u30AF\u30E9\u30A6\u30C9\u30D7\u30ED\u30D0\u30A4\u30C0\u30FC\u3067\u5165\u51FA\u529B\u30A8\u30E9\u30FC\u304C\u767A\u751F\u3057\u307E\u3057\u305F\u3002\u30B9\u30C8\u30EC\u30FC\u30B8\u304C\u5229\u7528\u53EF\u80FD\u304B\u78BA\u8A8D\u3057\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  hintEmptyCloud: "\u30D5\u30A1\u30A4\u30EB\u306B\u307E\u3060\u5185\u5BB9\u304C\u3042\u308A\u307E\u305B\u3093\u3002OneDrive \u3067\u540C\u671F\u3055\u308C\u3066\u3044\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002\u540C\u671F\u306E\u5B8C\u4E86\u3092\u5F85\u3063\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  hintEmptyLocal: "\u30D5\u30A1\u30A4\u30EB\u306B\u5185\u5BB9\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  hintOtherLocal: "\u30D5\u30A1\u30A4\u30EB\u304C\u672C\u6765\u306E\u30A2\u30D7\u30EA\u30B1\u30FC\u30B7\u30E7\u30F3\u3067\u958B\u3051\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  workbookMissingEntry: "XLSX \u306E\u5FC5\u8981\u306A\u8981\u7D20\u304C\u3042\u308A\u307E\u305B\u3093: {entry}",
+  workbookMissingEntryHint: "Excel \u30D6\u30C3\u30AF\u3068\u3057\u3066\u4E0D\u5B8C\u5168\u3067\u3059\u3002\u7834\u640D\u3057\u3066\u3044\u308B\u304B\u3001\u540C\u671F\u304C\u9014\u4E2D\u3067\u3042\u308B\u304B\u3001\u5225\u306E\u5F62\u5F0F\u3067\u4FDD\u5B58\u3055\u308C\u3066\u3044\u308B\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002",
+  workbookMalformedXml: "\u30D5\u30A1\u30A4\u30EB\u306B\u4E0D\u6B63\u306A XML \u304C\u542B\u307E\u308C\u3066\u3044\u307E\u3059\u3002",
+  workbookMalformedXmlHint: "\u30D5\u30A1\u30A4\u30EB\u304C\u7834\u640D\u3057\u3066\u3044\u308B\u304B\u3001\u540C\u671F\u304C\u5B8C\u4E86\u3057\u3066\u3044\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002Excel \u3067\u958B\u3044\u3066\u4FEE\u5FA9\u3059\u308B\u304B\u3001\u540C\u671F\u306E\u5B8C\u4E86\u3092\u5F85\u3063\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  workbookEmpty: "\u30D5\u30A1\u30A4\u30EB\u304C\u7A7A\u3067\u3059\uFF080 \u30D0\u30A4\u30C8\uFF09\u3002",
+  workbookEmptyHint: "OneDrive \u306B\u4FDD\u5B58\u3055\u308C\u3066\u3044\u308B\u5834\u5408\u3001\u307E\u3060\u540C\u671F\u3055\u308C\u3066\u3044\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002\u540C\u671F\u306E\u5B8C\u4E86\u3092\u5F85\u3064\u304B\u3001Excel \u3067\u4FDD\u5B58\u3057\u76F4\u3057\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  workbookEncrypted: "Office Open XML\uFF08ZIP\uFF09\u5F62\u5F0F\u306E\u30D6\u30C3\u30AF\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u30D1\u30B9\u30EF\u30FC\u30C9\u3067\u4FDD\u8B77\uFF08\u6697\u53F7\u5316\uFF09\u3055\u308C\u3066\u3044\u308B\u304B\u3001\u62E1\u5F35\u5B50\u3060\u3051\u304C\u7570\u306A\u308B\u65E7\u5F62\u5F0F\u306E .xls \u30D5\u30A1\u30A4\u30EB\u306E\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002",
+  workbookEncryptedHint: "\u6697\u53F7\u5316\u3055\u308C\u305F\u30D6\u30C3\u30AF\u306F\u9AD8\u901F\u30D7\u30EC\u30D3\u30E5\u30FC\u3067\u304D\u307E\u305B\u3093\u3002Excel \u3067\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u89E3\u9664\u3059\u308B\u304B\u3001\u65E7\u5F62\u5F0F\u306E\u30D5\u30A1\u30A4\u30EB\u306E\u5834\u5408\u306F\u300CPDF\u30D7\u30EC\u30D3\u30E5\u30FC\u300D\u3092\u4F7F\u7528\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  workbookUnreadable: "Excel \u30D6\u30C3\u30AF\u3068\u3057\u3066\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\uFF08{detail}\uFF09\u3002",
+  workbookUnreadableHint: "\u30D5\u30A1\u30A4\u30EB\u304C\u7834\u640D\u3057\u3066\u3044\u308B\u304B\u3001\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u304C\u5B8C\u4E86\u3057\u3066\u3044\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002Excel \u3067\u958B\u3051\u308B\u304B\u78BA\u8A8D\u3057\u3001OneDrive \u306B\u4FDD\u5B58\u3055\u308C\u3066\u3044\u308B\u5834\u5408\u306F\u540C\u671F\u306E\u5B8C\u4E86\u3092\u5F85\u3063\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+};
+var MESSAGES = { en, ja };
+var currentLocale = "en";
+function detectObsidianLocale() {
+  try {
+    const language = window.localStorage.getItem("language") || "";
+    return language.toLowerCase().startsWith("ja") ? "ja" : "en";
+  } catch (e) {
+    return "en";
+  }
+}
+function setLanguage(setting) {
+  currentLocale = setting === "auto" ? detectObsidianLocale() : setting;
+  return currentLocale;
+}
+function isLanguageSetting(value) {
+  return value === "auto" || value === "en" || value === "ja";
+}
+function t(key, params = {}) {
+  var _a2;
+  const template = (_a2 = MESSAGES[currentLocale][key]) != null ? _a2 : en[key];
+  return template.replace(
+    /\{(\w+)\}/g,
+    (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+  );
+}
+
+// main.ts
 var VIEW_TYPE = "local-office-preview-enhanced-view";
 var PLUGIN_ID = "local-office-preview-enhanced";
 var PLUGIN_NAME = "Local Office Preview Enhanced";
@@ -540,7 +740,8 @@ var DEFAULT_SETTINGS = {
   sofficePath: "",
   autoConvertOffice: true,
   maxExcelRows: 300,
-  maxExcelColumns: 80
+  maxExcelColumns: 80,
+  language: "auto"
 };
 var FILE_READ_SLOW_MS = 2e3;
 var FILE_READ_TIMEOUT_MS = 12e4;
@@ -556,12 +757,13 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
   }
   async onload() {
     this.settings = normalizeSettings(await this.loadData());
+    setLanguage(this.settings.language);
     this.registerView(VIEW_TYPE, (leaf) => new LocalOfficePreviewView(leaf, this));
     this.registerFileExtensions();
     this.addSettingTab(new LocalOfficePreviewSettingTab(this.app, this));
     this.addCommand({
       id: "refresh-current-preview",
-      name: "Refresh current preview",
+      name: t("commandRefresh"),
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(LocalOfficePreviewView);
         if (!view || !view.file) return false;
@@ -572,13 +774,13 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     });
     this.addCommand({
       id: "clear-temp-cache",
-      name: "Clear temporary PDF cache",
+      name: t("commandClearCache"),
       callback: () => {
         const cacheDir = this.getCacheDir();
         if (fs.existsSync(cacheDir)) {
           fs.rmSync(cacheDir, { recursive: true, force: true });
         }
-        new import_obsidian.Notice(`${PLUGIN_NAME} cache cleared.`);
+        new import_obsidian.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
       }
     });
     window.setTimeout(() => {
@@ -616,6 +818,15 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
   }
   async saveSettings() {
     await this.saveData(this.settings);
+  }
+  /** Re-renders open previews, e.g. after the display language changed. */
+  refreshOpenViews() {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof LocalOfficePreviewView && view.file) {
+        void view.renderFilePreview(view.file, { forcePdf: false });
+      }
+    }
   }
   registerFileExtensions() {
     for (const extension of ALL_EXTENSIONS) {
@@ -725,7 +936,7 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
       const data = await this.readWithTimeout(file, () => fs.promises.readFile(sourcePath), onSlow);
       if (data.byteLength === 0) {
         throw new FileAccessError(
-          "The file is empty (0 bytes).",
+          t("errorEmptyFile"),
           getFileAccessHint(sourcePath, "empty")
         );
       }
@@ -760,8 +971,8 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
       }
       throw new Error(
         [
-          "Could not create a PDF preview.",
-          "Install LibreOffice, set the soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows.",
+          t("pdfFailed"),
+          t("pdfFailedHint"),
           ...errors
         ].join("\n")
       );
@@ -893,7 +1104,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     const toolbar = root.createDiv({ cls: "lop-toolbar" });
     const body = root.createDiv({ cls: "lop-body" });
     const status = toolbar.createDiv({ cls: "lop-status", text: file.path });
-    const copyButton = toolbar.createEl("button", { text: "Copy Text" });
+    const copyButton = toolbar.createEl("button", { text: t("buttonCopyText") });
     copyButton.addEventListener("click", () => {
       void this.copyFileText(file, copyButton, status);
     });
@@ -911,14 +1122,14 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       return;
     }
     if (PPT_EXTENSIONS.includes(extension) || WORD_EXTENSIONS.includes(extension)) {
-      const refreshButton = toolbar.createEl("button", { text: "Refresh PDF" });
+      const refreshButton = toolbar.createEl("button", { text: t("buttonRefreshPdf") });
       refreshButton.addEventListener("click", () => {
         void this.renderPdf(file, body, status, true);
       });
       this.schedulePdfRender(file, body, status, options.forcePdf);
       return;
     }
-    body.createDiv({ cls: "lop-error", text: `Unsupported file type: ${extension}` });
+    body.createDiv({ cls: "lop-error", text: t("unsupportedFileType", { extension }) });
   }
   async renderText(file, body, status, token) {
     body.empty();
@@ -931,7 +1142,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       if (token !== this.renderToken) return;
       body.empty();
       body.createEl("pre", { cls: "lop-text", text });
-      status.setText(`Text preview: ${file.path}`);
+      status.setText(t("statusText", { path: file.path }));
     } catch (error) {
       if (token !== this.renderToken) return;
       body.empty();
@@ -956,11 +1167,11 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     body.empty();
     const seconds = Math.round(this.plugin.fileReadTimeoutMs / 1e3);
     const waiting = body.createDiv({ cls: "lop-empty" });
-    waiting.createDiv({ text: "Waiting for the file to become available..." });
+    waiting.createDiv({ text: t("waitingTitle") });
     waiting.createDiv({
-      text: isCloudSyncedPath(this.getFullPathSafe(file)) ? `This file looks like it is in OneDrive or another cloud folder. If it is online-only, the OS is downloading it now. The preview gives up after ${seconds} seconds.` : `Reading the file is taking longer than usual. The preview gives up after ${seconds} seconds.`
+      text: isCloudSyncedPath(this.getFullPathSafe(file)) ? t("waitingCloud", { seconds }) : t("waitingSlow", { seconds })
     });
-    status.setText(`Waiting for file: ${file.path}`);
+    status.setText(t("statusWaitingForFile", { path: file.path }));
   }
   getFullPathSafe(file) {
     try {
@@ -970,22 +1181,22 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     }
   }
   async copyFileText(file, button, status) {
-    const originalText = button.textContent || "Copy Text";
-    button.textContent = "Copying...";
+    const originalText = button.textContent || t("buttonCopyText");
+    button.textContent = t("buttonCopying");
     button.disabled = true;
     try {
       const text = await this.extractCopyText(file);
       if (!text.trim()) {
-        new import_obsidian.Notice("No copyable text found.");
+        new import_obsidian.Notice(t("noticeNoCopyableText"));
         return;
       }
       await navigator.clipboard.writeText(text);
-      new import_obsidian.Notice("Copied preview text.");
-      status.setText(`Copied text: ${file.path}`);
+      new import_obsidian.Notice(t("noticeCopied"));
+      status.setText(t("statusCopied", { path: file.path }));
     } catch (error) {
       const message = getErrorMessage(error);
       new import_obsidian.Notice(message);
-      status.setText(`Copy failed: ${message}`);
+      status.setText(t("statusCopyFailed", { message }));
     } finally {
       button.textContent = originalText;
       button.disabled = false;
@@ -1008,11 +1219,11 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     if (extension === "pptx" || extension === "ppsx") {
       return extractPptxText(new Uint8Array(await this.readFileBinary(file)));
     }
-    throw new Error("Copy Text currently supports TXT, LOG, XLSX, XLSM, DOCX, PPTX, and PPSX. Legacy DOC/XLS/PPT can still be copied from the PDF viewer when text selection is available.");
+    throw new Error(t("copyUnsupported"));
   }
   async renderExcel(file, toolbar, body, status, extension) {
     var _a2;
-    const pdfButton = toolbar.createEl("button", { text: "PDF Preview" });
+    const pdfButton = toolbar.createEl("button", { text: t("buttonPdfPreview") });
     pdfButton.addEventListener("click", () => {
       void this.renderPdf(file, body, status, false);
     });
@@ -1021,8 +1232,8 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       return;
     }
     body.empty();
-    body.createDiv({ cls: "lop-empty", text: "Loading workbook..." });
-    status.setText(`Excel fast preview: ${file.path}`);
+    body.createDiv({ cls: "lop-empty", text: t("loadingWorkbook") });
+    status.setText(t("statusExcel", { path: file.path }));
     const token = this.renderToken;
     try {
       if (!this.workbook) {
@@ -1059,12 +1270,12 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     var _a2, _b2;
     body.empty();
     if (!this.workbook || !this.selectedSheet) {
-      body.createDiv({ cls: "lop-empty", text: "This workbook has no visible sheets." });
+      body.createDiv({ cls: "lop-empty", text: t("noVisibleSheets") });
       return;
     }
     const sheet = this.workbook.sheets.find((candidate) => candidate.name === this.selectedSheet);
     if (!sheet) {
-      body.createDiv({ cls: "lop-empty", text: "Selected sheet could not be found." });
+      body.createDiv({ cls: "lop-empty", text: t("sheetNotFound") });
       return;
     }
     const maxRows = Math.max(1, this.plugin.settings.maxExcelRows);
@@ -1075,7 +1286,12 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     const visibleRowCount = Math.min(maxRows, rowCount);
     body.createDiv({
       cls: "lop-sheet-info",
-      text: `${this.selectedSheet} \xB7 showing ${visibleRowCount}/${rowCount} rows \xB7 ${columnCount} columns`
+      text: t("sheetInfo", {
+        sheet: this.selectedSheet,
+        visible: visibleRowCount,
+        total: rowCount,
+        columns: columnCount
+      })
     });
     const tableWrap = body.createDiv({ cls: "lop-table-wrap" });
     const table = tableWrap.createEl("table", { cls: "lop-table" });
@@ -1094,12 +1310,12 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
         tr.createEl("td", { text: row[columnIndex - 1] || "" });
       }
     }
-    status.setText(`Excel fast preview: ${(_b2 = (_a2 = this.file) == null ? void 0 : _a2.path) != null ? _b2 : ""}`);
+    status.setText(t("statusExcel", { path: (_b2 = (_a2 = this.file) == null ? void 0 : _a2.path) != null ? _b2 : "" }));
   }
   async renderDocx(file, body, status) {
     body.empty();
-    body.createDiv({ cls: "lop-empty", text: "Loading DOCX preview..." });
-    status.setText(`DOCX text preview: ${file.path}`);
+    body.createDiv({ cls: "lop-empty", text: t("loadingDocx") });
+    status.setText(t("statusDocx", { path: file.path }));
     const token = this.renderToken;
     try {
       const buffer = await this.readFileBinary(file, () => this.showWaitingForFile(file, body, status, token));
@@ -1108,9 +1324,9 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
       body.empty();
       body.createEl("pre", {
         cls: "lop-text lop-docx-text",
-        text: text || "(No extractable text found.)"
+        text: text || t("noExtractableText")
       });
-      status.setText(`DOCX text preview: ${file.path}`);
+      status.setText(t("statusDocx", { path: file.path }));
     } catch (error) {
       if (token !== this.renderToken) return;
       body.empty();
@@ -1124,9 +1340,9 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     const hasCache = !force && this.plugin.hasPdfCache(file);
     body.createDiv({
       cls: "lop-empty",
-      text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
+      text: hasCache ? t("loadingCachedPdf") : t("convertingPdf")
     });
-    status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
+    status.setText(hasCache ? t("statusLoadingCachedPdf", { path: file.path }) : t("statusConverting", { path: file.path }));
     const run = () => {
       if (this.pdfRenderToken !== token) return;
       if (!this.file || this.file.path !== filePath) return;
@@ -1140,9 +1356,9 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     const hasCache = !force && this.plugin.hasPdfCache(file);
     body.createDiv({
       cls: "lop-empty",
-      text: hasCache ? "Loading cached PDF preview..." : "Converting locally to PDF..."
+      text: hasCache ? t("loadingCachedPdf") : t("convertingPdf")
     });
-    status.setText(hasCache ? `Loading cached PDF: ${file.path}` : `Converting: ${file.path}`);
+    status.setText(hasCache ? t("statusLoadingCachedPdf", { path: file.path }) : t("statusConverting", { path: file.path }));
     try {
       const pdfPath = await this.plugin.convertOfficeToPdf(file, force, () => {
         if (token !== this.pdfRenderToken) return;
@@ -1150,9 +1366,9 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
         const seconds = Math.round(this.plugin.fileReadTimeoutMs / 1e3);
         body.createDiv({
           cls: "lop-empty",
-          text: `Waiting for the file to become available... If it is online-only in OneDrive, the OS is downloading it now. The preview gives up after ${seconds} seconds.`
+          text: t("waitingPdf", { seconds })
         });
-        status.setText(`Waiting for file: ${file.path}`);
+        status.setText(t("statusWaitingForFile", { path: file.path }));
       });
       if (token !== this.pdfRenderToken) return;
       const pdfUrl = this.createPdfObjectUrl(pdfPath);
@@ -1164,7 +1380,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
         }
       });
       iframe.setAttr("title", `${file.basename}.pdf`);
-      status.setText(`PDF preview: ${path.basename(pdfPath)}`);
+      status.setText(t("statusPdf", { name: path.basename(pdfPath) }));
     } catch (error) {
       if (token !== this.pdfRenderToken) return;
       body.empty();
@@ -1188,22 +1404,22 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
   renderError(body, status, error, file) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[${PLUGIN_ID}] Preview failed${file ? ` for ${file.path}` : ""}.`, error);
-    status.setText("Preview failed");
+    status.setText(t("statusPreviewFailed"));
     const container = body.createDiv({ cls: "lop-error" });
-    container.createDiv({ text: "Preview failed." });
+    container.createDiv({ text: t("previewFailed") });
     container.createEl("p", { text: message });
     if (error instanceof FileAccessError || error instanceof WorkbookFormatError) {
       container.createEl("p", { text: error.hint });
     } else {
       container.createEl("p", {
-        text: "For PPT, Word, legacy .xls, and Excel PDF preview, install LibreOffice, set the full soffice.exe path in plugin settings, or use WPS/Microsoft Office on Windows."
+        text: t("converterHint")
       });
       container.createEl("code", {
         text: "C:\\Program Files\\LibreOffice\\program\\soffice.exe"
       });
     }
     if (file) {
-      const retryButton = container.createEl("button", { text: "Retry" });
+      const retryButton = container.createEl("button", { text: t("buttonRetry") });
       retryButton.addEventListener("click", () => {
         this.workbook = null;
         this.binaryLoad = null;
@@ -1220,26 +1436,35 @@ var LocalOfficePreviewSettingTab = class extends import_obsidian.PluginSettingTa
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new import_obsidian.Setting(containerEl).setName("LibreOffice soffice path").setDesc("Leave empty to auto-detect. Set the full path if PDF conversion fails.").addText(
+    new import_obsidian.Setting(containerEl).setName(t("settingLanguage")).setDesc(t("settingLanguageDesc")).addDropdown(
+      (dropdown) => dropdown.addOption("auto", t("languageAuto")).addOption("en", "English").addOption("ja", "\u65E5\u672C\u8A9E").setValue(this.plugin.settings.language).onChange(async (value) => {
+        this.plugin.settings.language = isLanguageSetting(value) ? value : DEFAULT_SETTINGS.language;
+        setLanguage(this.plugin.settings.language);
+        await this.plugin.saveSettings();
+        this.display();
+        this.plugin.refreshOpenViews();
+      })
+    );
+    new import_obsidian.Setting(containerEl).setName(t("settingSofficePath")).setDesc(t("settingSofficePathDesc")).addText(
       (text) => text.setPlaceholder("C:\\Program Files\\LibreOffice\\program\\soffice.exe").setValue(this.plugin.settings.sofficePath).onChange(async (value) => {
         this.plugin.settings.sofficePath = value.trim();
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian.Setting(containerEl).setName("Excel fast preview row limit").setDesc("Limits rows rendered in Obsidian for performance.").addText(
+    new import_obsidian.Setting(containerEl).setName(t("settingRowLimit")).setDesc(t("settingRowLimitDesc")).addText(
       (text) => text.setPlaceholder("300").setValue(String(this.plugin.settings.maxExcelRows)).onChange(async (value) => {
         this.plugin.settings.maxExcelRows = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelRows);
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian.Setting(containerEl).setName("Excel fast preview column limit").setDesc("Limits columns rendered in Obsidian for performance.").addText(
+    new import_obsidian.Setting(containerEl).setName(t("settingColumnLimit")).setDesc(t("settingColumnLimitDesc")).addText(
       (text) => text.setPlaceholder("80").setValue(String(this.plugin.settings.maxExcelColumns)).onChange(async (value) => {
         this.plugin.settings.maxExcelColumns = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelColumns);
         await this.plugin.saveSettings();
       })
     );
     containerEl.createEl("p", {
-      text: "The plugin is read-only, does not make network requests, and stores PDF previews in the system temp directory instead of your vault."
+      text: t("settingsFooter")
     });
   }
 };
@@ -1393,7 +1618,7 @@ function readWithTimeout(task, fullPath, slowMs, timeoutMs, onSlow) {
       window.clearTimeout(slowTimer);
       const seconds = Math.round(timeoutMs / 1e3);
       const error = new FileAccessError(
-        `Reading the file did not finish within ${seconds} seconds.`,
+        t("errorTimeout", { seconds }),
         getFileAccessHint(fullPath, "timeout"),
         "TIMEOUT"
       );
@@ -1439,17 +1664,17 @@ function toFileAccessError(error, fullPath) {
     case "ENOENT":
     case "ENOTDIR":
       problem = "missing";
-      summary = "The file was not found on disk.";
+      summary = t("errorMissing");
       break;
     case "EACCES":
     case "EPERM":
       problem = "denied";
-      summary = "Access to the file was denied.";
+      summary = t("errorDenied");
       break;
     case "EBUSY":
     case "ETXTBSY":
       problem = "busy";
-      summary = "The file is locked by another program.";
+      summary = t("errorBusy");
       break;
     case "ETIMEDOUT":
     case "EIO":
@@ -1463,15 +1688,15 @@ function toFileAccessError(error, fullPath) {
     case "ECONNRESET":
     case "EAGAIN":
       problem = "cloud";
-      summary = "The operating system could not provide the file contents.";
+      summary = t("errorCloud");
       break;
     default:
       if (/cloud|provider|offline|network/i.test(message)) {
         problem = "cloud";
-        summary = "The operating system could not provide the file contents.";
+        summary = t("errorCloud");
       } else if (code) {
         problem = "other";
-        summary = "The file could not be read.";
+        summary = t("errorOther");
       } else {
         return error instanceof Error ? error : new Error(message);
       }
@@ -1480,23 +1705,23 @@ function toFileAccessError(error, fullPath) {
 }
 function getFileAccessHint(fullPath, problem) {
   const cloud = isCloudSyncedPath(fullPath);
-  const keepOnDevice = process.platform === "darwin" ? 'In Finder, right-click the file and choose "Keep Downloaded" (or "Always Keep on This Device")' : 'In File Explorer, right-click the file and choose "Always keep on this device"';
-  const cloudSteps = `Make sure OneDrive is running, signed in and online, and that syncing is not paused. ${keepOnDevice}, wait until the download finishes, then press Retry.`;
+  const keepOnDevice = process.platform === "darwin" ? t("keepOnDeviceMac") : t("keepOnDeviceWin");
+  const cloudSteps = t("cloudSteps", { keepOnDevice });
   switch (problem) {
     case "timeout":
-      return cloud ? `The file may still be downloading from OneDrive, or OneDrive may be offline or paused. ${cloudSteps}` : "The disk or network drive did not respond in time. Check that the drive is available, then press Retry.";
+      return cloud ? t("hintTimeoutCloud", { cloudSteps }) : t("hintTimeoutLocal");
     case "missing":
-      return cloud ? "The file may have been moved, renamed or deleted by OneDrive synchronization. Check the file in File Explorer/Finder and wait for OneDrive to finish syncing." : "The file may have been moved, renamed or deleted outside Obsidian.";
+      return cloud ? t("hintMissingCloud") : t("hintMissingLocal");
     case "denied":
-      return cloud ? `OneDrive or the operating system blocked access to the file. ${cloudSteps}` : "Check the file permissions, and that no security software is blocking Obsidian.";
+      return cloud ? t("hintDeniedCloud", { cloudSteps }) : t("hintDeniedLocal");
     case "busy":
-      return "Close the file in Excel or other programs (or wait for OneDrive to finish syncing it), then press Retry.";
+      return t("hintBusy");
     case "cloud":
-      return cloud ? `The online-only file could not be downloaded. ${cloudSteps}` : "The disk, network drive or cloud provider reported an I/O error. Check that the storage is available, then press Retry.";
+      return cloud ? t("hintCloudCloud", { cloudSteps }) : t("hintCloudLocal");
     case "empty":
-      return cloud ? "The file has no content yet. It may not be synchronized by OneDrive. Wait for synchronization to finish, then press Retry." : "The file has no content.";
+      return cloud ? t("hintEmptyCloud") : t("hintEmptyLocal");
     default:
-      return cloud ? cloudSteps : "Check that the file can be opened in its native application, then press Retry.";
+      return cloud ? cloudSteps : t("hintOtherLocal");
   }
 }
 function isCloudSyncedPath(fullPath) {
@@ -1757,8 +1982,8 @@ function readZipText(zip, key) {
   const entry = zip[key];
   if (!entry) {
     throw new WorkbookFormatError(
-      `Missing XLSX entry: ${key}`,
-      "The file is not a complete Excel workbook. It may be corrupted, partially synced, or saved in a different format."
+      t("workbookMissingEntry", { entry: key }),
+      t("workbookMissingEntryHint")
     );
   }
   return strFromU8(entry);
@@ -1767,8 +1992,8 @@ function parseXml(xml) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   if (doc.getElementsByTagName("parsererror").length > 0) {
     throw new WorkbookFormatError(
-      "The file contains malformed XML.",
-      "The file may be corrupted or incompletely synced. Open it in Excel to repair it, or wait until synchronization finishes and press Retry."
+      t("workbookMalformedXml"),
+      t("workbookMalformedXmlHint")
     );
   }
   return doc;
@@ -1776,22 +2001,22 @@ function parseXml(xml) {
 function unzipOfficePackage(bytes, include) {
   if (bytes.byteLength === 0) {
     throw new WorkbookFormatError(
-      "The file is empty (0 bytes).",
-      "If the file is stored in OneDrive, it may not be synchronized yet. Wait for synchronization to finish, or re-save the file in Excel, then press Retry."
+      t("workbookEmpty"),
+      t("workbookEmptyHint")
     );
   }
   if (bytes.byteLength >= 4 && bytes[0] === 208 && bytes[1] === 207 && bytes[2] === 17 && bytes[3] === 224) {
     throw new WorkbookFormatError(
-      "The file is not an Office Open XML (ZIP) workbook. It is probably password-protected (encrypted) or a legacy .xls file with a different extension.",
-      "Fast preview cannot read encrypted workbooks. Remove the password in Excel, or use PDF Preview if the file is a renamed legacy workbook."
+      t("workbookEncrypted"),
+      t("workbookEncryptedHint")
     );
   }
   try {
     return unzipSync(bytes, { filter: (entry) => include(entry.name) });
   } catch (error) {
     throw new WorkbookFormatError(
-      `The file could not be read as an Excel workbook (${getErrorMessage(error)}).`,
-      "The file may be corrupted or incompletely downloaded. Check that it opens in Excel; if it is stored in OneDrive, wait for synchronization to finish and press Retry."
+      t("workbookUnreadable", { detail: getErrorMessage(error) }),
+      t("workbookUnreadableHint")
     );
   }
 }
@@ -1859,7 +2084,8 @@ function normalizeSettings(value) {
     sofficePath: typeof source.sofficePath === "string" ? source.sofficePath : DEFAULT_SETTINGS.sofficePath,
     autoConvertOffice: typeof source.autoConvertOffice === "boolean" ? source.autoConvertOffice : DEFAULT_SETTINGS.autoConvertOffice,
     maxExcelRows: parsePositiveIntegerValue(source.maxExcelRows, DEFAULT_SETTINGS.maxExcelRows),
-    maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns)
+    maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns),
+    language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language
   };
 }
 function isRecord(value) {
