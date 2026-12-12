@@ -1,12 +1,12 @@
 # Local Office Preview Enhanced
 
-Obsidian 用の閲覧専用 Office プレビュープラグインです。[tndgyq/local-office-preview](https://github.com/tndgyq/local-office-preview)（Local Office Preview 0.2.3）をベースに、**マクロ有効 Excel ブック（`.xlsm`）** を Obsidian 内で閲覧できるように拡張しました。オリジナル版の操作性・デザイン・設定・機能はそのまま維持しています。
+Obsidian 用の閲覧専用 Office プレビュープラグインです。[tndgyq/local-office-preview](https://github.com/tndgyq/local-office-preview)（Local Office Preview 0.2.3）をベースに、**マクロ有効 Excel ブック（`.xlsm`）** の閲覧、**ノート内への埋め込みプレビュー（`![[ファイル名.xlsx]]`）**、**Microsoft Office による PDF 変換（Windows）** を追加しました。オリジナル版の操作性・デザイン・設定・機能はそのまま維持しています。
 
 - プラグイン ID: `local-office-preview-enhanced`
 - 対象: Obsidian デスクトップ版（Windows / macOS）、minAppVersion 1.5.0
 - 閲覧専用（元ファイルは変更しません。VBA マクロは実行しません）
 
-> English summary: A fork of "Local Office Preview" that adds read-only preview of macro-enabled Excel workbooks (`.xlsm`) without running macros, plus safer PDF conversion and clearer handling of OneDrive online-only files. Everything else works like the original plugin.
+> English summary: A fork of "Local Office Preview" that adds read-only preview of macro-enabled Excel workbooks (`.xlsm`) without running macros, inline previews of embedded Office files (`![[file.xlsx]]`) rendered like PDF embeds, PDF conversion with Microsoft Office on Windows (no LibreOffice needed), safer conversion and clearer handling of OneDrive online-only files. Everything else works like the original plugin.
 
 ## 対応ファイル形式
 
@@ -22,6 +22,28 @@ Obsidian 用の閲覧専用 Office プレビュープラグインです。[tndgy
 - 拡張子の大文字・小文字は区別しません（`.XLSM` `.Xlsm` なども同じく表示されます。Obsidian 本体が拡張子を小文字に正規化するため）。
 - `.xlsm` は `.xlsx` と同じ高速プレビュー・シート切り替え・`Copy Text`・`PDF Preview` に対応します。
 - ファイルエクスプローラーへの表示、クリックでのプレビュー、内部リンク（`[[ファイル名.xlsm]]`）からのオープンに対応します。
+- `.xlsx` `.xlsm` `.xls` `.docx` `.doc` `.pptx` `.ppt`（と `.pps` `.ppsx`）は、ノートに `![[ファイル名.xlsx]]` と書くとノート内に PDF 形式でプレビューされます（v1.2.0、下記「埋め込みプレビュー」）。
+
+## 埋め込みプレビュー（v1.2.0）
+
+ノートに次のように書くと、Office ファイルを PDF に変換し、Obsidian 標準の PDF 埋め込みに近い形でノート内に表示します。閲覧モードとライブプレビューの両方で表示されます。
+
+```markdown
+![[売上集計.xlsx]]
+![[マクロ付き.xlsm]]
+![[議事録.docx]]
+![[提案資料.pptx]]
+![[提案資料.pptx|300]]          <!-- 高さ 300px -->
+![[提案資料.pptx#height=600]]   <!-- 高さ 600px -->
+![[提案資料.pptx#page=3]]       <!-- 3 ページ目から表示 -->
+```
+
+- ツールバー: 折りたたみ／展開、ファイル名、前／次のページ、ページ番号入力（`n / 全ページ数`）、縮小・拡大・幅に合わせる、Obsidian で開く（Ctrl/Cmd+クリックで新しいタブ）、既定のアプリ（Excel など）で開く、再変換。
+- 表示領域内でスクロールでき、スクロール位置に合わせてページ番号が更新されます。表示領域の高さは設定「埋め込みプレビューの高さ」（既定 500px）で変更でき、右下をドラッグしても変えられます。
+- **遅延読み込み**: 埋め込みが画面内（の少し手前）に入ったときに初めて変換します。PDF も表示中のページだけを描画し、離れたページの画像は破棄するので、埋め込みが多い長いノートでも操作が重くなりにくくしています。
+- **キャッシュ**: 変換済み PDF は Vault の外（OS の一時フォルダ）に保存し、元ファイルのパス・更新日時・サイズ・変換エンジン設定が同じなら再変換しません。同じファイルを同時に複数の場所で埋め込んでも変換は 1 回です。PDF 変換は同時に 1 件ずつ実行し、1 件あたり 120 秒でタイムアウトします。失敗したファイルは 5 分間自動では再変換しません（エラー表示の「再試行」で手動再変換できます）。
+- OneDrive のオンラインのみのファイルは、取得中であることを表示し、取得完了後に変換します。取得できない場合は原因と対処方法を表示します。
+- ファイル単体を開いたときの既存プレビュー（Excel 高速プレビューなど）はそのままです。
 
 ## オリジナル版との差分
 
@@ -35,9 +57,20 @@ Obsidian 用の閲覧専用 Office プレビュープラグインです。[tndgy
 - **日本語表示**（v1.1.0）: 設定の「Language / 表示言語」で「自動（Obsidian に合わせる）」「English」「日本語」を選べます。設定画面、ツールバー、ステータス表示、エラーメッセージと対処方法、通知、コマンド名が日本語になります。既定は「自動」で、Obsidian を日本語で使っている場合は日本語で表示されます。
 - エラーの原因を開発者コンソール（`Ctrl+Shift+I` / `Cmd+Option+I`）に `[local-office-preview-enhanced]` 付きで出力します。
 
+- **Microsoft Office による PDF 変換**（v1.2.0、Windows）: LibreOffice をインストールしなくても、Microsoft Office（Excel / Word / PowerPoint）の COM オートメーション（`ExportAsFixedFormat`）で PDF に変換できます。設定「PDF 変換エンジン」で「自動」「Microsoft Office」「LibreOffice」を選べます。「自動」は Microsoft Office を優先し、使えない場合は LibreOffice を使います。どちらも使えない場合は導入方法を含むエラーを表示します。macOS では COM を使えないため LibreOffice で変換します。
+- **埋め込みプレビュー**（v1.2.0）: 上記のとおり。
+
 ### 安全性の強化
 - LibreOffice での PDF 変換は、プラグイン専用の一時プロファイル（マクロ実行無効・マクロセキュリティ最高・VBA を実行可能コードとして読み込まない・外部リンク更新なし・読み込み時の再計算なし）で実行します。ユーザーが普段使う LibreOffice の設定には影響しません。
 - Windows の Microsoft Office / WPS（COM）での変換時は、マクロを強制無効化（`AutomationSecurity = 3`）し、イベント無効・外部リンク更新なし・読み取り専用で開きます。`.xlsm` ではマクロを無効化できないアプリは使用しません。
+- Microsoft Office エンジン（v1.2.0）の詳細:
+  - 元ファイルの一時コピーを**読み取り専用**で開き、保存しません（`Close(SaveChanges=false)`）。元ファイル・拡張子は変更しません。
+  - 文書を開く前に `AutomationSecurity = 3`（マクロ強制無効）を設定し、設定できたことを確認できない場合は文書を開かずに中止します。Excel はイベント（`Workbook_Open` など）も無効にします。
+  - 外部リンク・外部データの自動更新をしません（Excel: `UpdateLinks = 0`、`AskToUpdateLinks = false`。Word: 開くとき／印刷時のリンク・フィールド更新を無効化し、終了時に元の設定へ戻します）。
+  - **保護ビューを解除しません**: インターネットから取得したファイル（Zone.Identifier でゾーン 3 以上）は Office では変換せず、その旨を表示します（「自動」の場合は LibreOffice を試します）。
+  - アプリの画面・警告ダイアログを表示しません（`Visible = false`、`DisplayAlerts` 無効、パスワード付きファイルはパスワード入力画面を出さずに失敗させます）。
+  - Excel / Word は変換用に新しく起動したプロセスだけを使って終了させます。ユーザーが起動中のインスタンスが返された場合は何も変更せずに中止します。PowerPoint は仕組み上起動中のインスタンスに接続されるため、変換した資料だけを閉じ、変更した設定を元に戻し、自分で起動した場合のみ終了します。
+  - 正常終了しない場合や 120 秒のタイムアウト時は、変換のために起動したプロセスだけを強制終了します。失敗時も文書を閉じ、COM オブジェクトを解放します。
 - 変換用の一時コピーと変換作業ディレクトリは変換後に必ず削除します。中断で残った一時ファイルと 30 日以上前のキャッシュ PDF は起動時に削除します。
 - 同じファイルの PDF 変換が重複して走らないようにし、LibreOffice の変換は 1 件ずつ順番に実行します。
 
@@ -73,10 +106,13 @@ Obsidian では 1 つの拡張子を 1 つのプラグインしか登録でき�
 
 ## 設定方法
 
-設定 → コミュニティプラグイン → Local Office Preview Enhanced（オリジナル版の 3 項目に「表示言語」を追加しています）。
+設定 → コミュニティプラグイン → Local Office Preview Enhanced（オリジナル版の 3 項目に「表示言語」「PDF 変換エンジン」「埋め込みプレビューの高さ」「PDF キャッシュ」を追加しています。1.1.x 以前の設定はそのまま引き継がれ、新しい項目は既定値になります）。
 
 | 設定 | 説明 | 既定値 |
 | --- | --- | --- |
+| PDF 変換エンジン（v1.2.0） | 「自動」「Microsoft Office（Windows）」「LibreOffice」。「自動」は Windows で Microsoft Office が使えればそれを優先し、使えなければ LibreOffice（さらに従来の WPS / Office COM 変換）を使います。macOS では LibreOffice を使います。説明欄に Excel / Word / PowerPoint の検出結果を表示します。 | 自動 |
+| 埋め込みプレビューの高さ（v1.2.0） | `![[ファイル]]` の表示高さ（px）。個別に `|600` や `#height=600` で変更可能 | 500 |
+| PDF キャッシュ（v1.2.0） | キャッシュの保存先とサイズを表示し、「キャッシュを削除」で削除します（コマンド「Clear temporary PDF cache」と同じ） | — |
 | Language / 表示言語 | 表示言語。「自動」は Obsidian の表示言語に合わせます（Obsidian 1.8.0 以降は Obsidian の `getLanguage()` で判定。言語を選んでいない場合に OS の言語で表示されているときも同じ言語になります）。変更すると設定画面と開いているプレビューにすぐ反映されます（コマンド名は Obsidian の再起動後に反映）。 | 自動 |
 | LibreOffice soffice path | `soffice` / `soffice.exe` のフルパス。空欄なら自動検出します。PDF 変換に失敗する場合に設定してください。 | 空欄 |
 | Excel fast preview row limit | 高速プレビューで表示する最大行数 | 300 |
@@ -89,7 +125,7 @@ C:\Program Files\LibreOffice\program\soffice.exe
 /Applications/LibreOffice.app/Contents/MacOS/soffice
 ```
 
-`.xlsx` / `.xlsm` の高速プレビューと `.docx` のテキストプレビューは LibreOffice 不要です。PowerPoint、`.xls`、`.doc` と Excel の PDF プレビューには LibreOffice（Windows では Microsoft Office / WPS Office も可）が必要です。
+`.xlsx` / `.xlsm` の高速プレビューと `.docx` のテキストプレビューは LibreOffice 不要です。PowerPoint、`.xls`、`.doc`、Excel の PDF プレビューと埋め込みプレビューには、Windows では Microsoft Office または LibreOffice（WPS Office も可）、macOS では LibreOffice が必要です。
 
 設定はプラグイン ID ごとに保存されるため、オリジナル版の設定は引き継がれません。必要に応じて同じ値を設定してください。
 
@@ -113,7 +149,11 @@ Vault を OneDrive 上に置き、ファイルオンデマンドを使ってい�
 - `Copy Text` はシート全体を解析するため、非常に大きなシートでは時間がかかります。
 - PDF 変換は LibreOffice、または Windows の Microsoft Office / WPS が必要です。WPS など、マクロを無効化できない COM アプリは `.xlsm` の変換に使用しません。
 - PDF 変換時は外部リンクを更新せず、数式も再計算しないため、PDF にはファイルに保存されている計算済みの値が表示されます。
-- 埋め込み（`![[file.xlsm]]`）によるノート内表示は、オリジナル版同様に未対応です。
+- 埋め込みプレビューは PDF を画像として描画するため、PDF 内の文字の選択・検索・リンクのクリックはできません（必要な場合はファイル単体を開くか、既定のアプリで開いてください）。
+- 埋め込みプレビューの PDF の見た目は変換エンジン（Microsoft Office / LibreOffice）によって異なります。Excel は印刷範囲・改ページの設定に従って PDF 化されます。
+- オリジナル版など他のプラグインが同じ拡張子の埋め込みを登録している場合、その拡張子の埋め込みは登録しません（コンソールに警告を出します）。
+- Microsoft Office エンジンは PowerShell（Windows 標準）経由で COM を呼び出します。グループポリシーなどで PowerShell や Office のオートメーションが禁止されている環境では使えません。
+- Microsoft Office エンジンでの外部データ接続（Power Query など）の扱いは Office のセキュリティセンターの設定に従います（プラグインからは更新を指示しません）。
 - OneDrive の「オンラインのみ」状態は OS の API で直接判定していません。読み込みにかかる時間とエラー内容から判断して表示しています。
 
 ## 動作確認
@@ -135,7 +175,14 @@ Vault を OneDrive 上に置き、ファイルオンデマンドを使ってい�
 | 既存形式の回帰（xlsx / xls / docx / doc / pptx / ppt / txt / log、設定、コマンド） | 自動テスト済み |
 | プラグインの有効化・無効化・再起動（設定の引き継ぎ） | API スタブ上で自動テスト済み。**実機の Obsidian では未確認** |
 | OneDrive 上のファイル／ローカルにダウンロードされていないファイル | 遅延・タイムアウト・各種 OS エラーを模擬して自動テスト済み。**実際の OneDrive（Windows / macOS）では未確認** |
-| Windows / macOS 実機での動作、Microsoft Office / WPS（COM）による PDF 変換 | **未確認** |
+| 変換エンジンの選択（自動 / Microsoft Office / LibreOffice、OS と Office 検出結果に応じた順序、利用不可時のエラー） | 自動テスト済み（Windows 判定は模擬） |
+| Microsoft Office 変換スクリプト（マクロ無効化を開く前に設定、読み取り専用、保存しない、リンク更新なし、設定の復元、自分のプロセスだけ終了、タイムアウト、起動中インスタンスへの非干渉） | Linux 版 PowerShell 7.4 上で COM オブジェクトを**モック**して自動テスト済み。**実際の Windows / Microsoft Office（Excel・Word・PowerPoint）では未確認** |
+| Microsoft Office のインストール検出（レジストリ） | **未確認**（Windows 実機が必要） |
+| 保護ビュー（インターネットから取得したファイル）の判定 | ゾーン情報の解析のみ自動テスト済み。**NTFS 実機では未確認** |
+| 埋め込みプレビュー: 遅延読み込み、PDF 描画、ページ移動、拡大縮小、スクロール、高さ指定、折りたたみ、開くボタン、エラー表示と再試行、日本語表示 | API スタブ（jsdom）と Chromium + pdf.js 5.3 で自動テスト済み。**実機の Obsidian（閲覧モード・ライブプレビュー）では未確認** |
+| PDF キャッシュ（再利用・同時要求の集約・同時実行数 1・エンジン別・削除ボタン） | 自動テスト済み |
+| Microsoft Office のみがインストールされた Windows で Excel / Word / PowerPoint をノート内にプレビュー（完了条件） | **未確認**（実機での確認をお願いします） |
+| Windows / macOS 実機での動作、WPS（COM）による PDF 変換 | **未確認** |
 | 実機の Obsidian アプリ上での表示・操作 | **未確認** |
 
 ## 開発
@@ -146,7 +193,9 @@ npm run build
 npm test
 ```
 
-テストには Python 3（`xlsxwriter`、`python-pptx`）と LibreOffice が必要です。
+テストには Python 3（`xlsxwriter`、`python-pptx`）と LibreOffice が必要です。Microsoft Office 変換スクリプトのテストには PowerShell 7（`pwsh`、または環境変数 `LOPE_PWSH` でパスを指定）が必要で、無い場合はスキップします。
+
+ソース構成: `main.ts`（オリジナル版ベースの本体）、`office-com.ts`（Microsoft Office COM 変換。Obsidian に依存しない独立モジュール）、`embed.ts`（埋め込みプレビュー）、`concurrency.ts`（変換の同時実行数制限）、`i18n.ts`（表示文言）。オリジナル版との同期をしやすいよう、追加機能は可能な限り別ファイルにしています。
 
 ## クレジット
 

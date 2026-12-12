@@ -31,7 +31,7 @@ Legacy `.doc` files use PDF preview.
 
 ## PPT
 
-PPT and PPTX files are converted locally to temporary PDFs, then shown in Obsidian. The plugin tries LibreOffice first. On Windows, it falls back to WPS Office or Microsoft Office. Converted PDFs are cached outside the vault and reused until the source file changes.
+PPT and PPTX files are converted locally to temporary PDFs, then shown in Obsidian. With the default "Auto" engine, Windows uses Microsoft Office when it is installed and LibreOffice otherwise (then WPS Office / Office COM as before); macOS uses LibreOffice. Converted PDFs are cached outside the vault and reused until the source file changes.
 
 If conversion fails:
 
@@ -43,6 +43,14 @@ Common Windows path:
 ```text
 C:\Program Files\LibreOffice\program\soffice.exe
 ```
+
+## Inline previews (embeds)
+
+Write `![[file.xlsx]]` (also `.xlsm`, `.xls`, `.docx`, `.doc`, `.pptx`, `.ppt`, `.pps`, `.ppsx`) in a note. The file is converted to PDF when the embed scrolls into view and shown inside the note, in reading view and live preview. Use the toolbar to collapse, change pages, zoom, open the file in Obsidian or in its default application, or convert again. `![[file.pptx|300]]` or `![[file.pptx#height=300]]` sets the height; `#page=3` starts at page 3.
+
+## PDF conversion engine
+
+Settings → PDF conversion engine: Auto (Microsoft Office on Windows when installed, otherwise LibreOffice), Microsoft Office (Windows only), or LibreOffice.
 
 ## TXT
 

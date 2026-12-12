@@ -8,7 +8,13 @@ Local Office Preview Enhanced is derived from Local Office Preview by tndgyq (MI
   - License: MIT
   - Purpose: Local ZIP/XML parsing for XLSX, XLSM, DOCX, and PPTX text extraction.
 
+Inline previews render PDFs with the pdf.js library that ships with Obsidian (`loadPdfJs()`); pdf.js is not bundled in `main.js`.
+
 ## Development Dependencies
+
+- `pdfjs-dist`
+  - License: Apache-2.0
+  - Purpose: Automated tests only (rendering inline previews in Chromium). Not bundled.
 
 - `obsidian`
   - License: MIT

@@ -131,6 +131,18 @@ def main():
     prs.save(path(vault, "regression", "deck.pptx"))
     soffice_convert(path(vault, "regression", "deck.pptx"), "ppt:MS PowerPoint 97", path(vault, "regression"))
 
+    # Multi-page files for the inline preview (embed) tests
+    os.makedirs(path(vault, "embed"), exist_ok=True)
+    prs = Presentation()
+    for number in range(1, 6):
+        slide = prs.slides.add_slide(prs.slide_layouts[1])
+        slide.shapes.title.text = f"Embed slide {number}"
+        slide.placeholders[1].text = f"ページ {number}"
+    prs.save(path(vault, "embed", "slides.pptx"))
+    basic_workbook(path(vault, "embed", "book.xlsx"), sheets=1)
+    with open(path(vault, "embed", "Embeds.md"), "w", encoding="utf-8") as fh:
+        fh.write("![[slides.pptx]]\n![[book.xlsx|300]]\n")
+
 
 if __name__ == "__main__":
     main()

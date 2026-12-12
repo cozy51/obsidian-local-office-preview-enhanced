@@ -37,7 +37,7 @@ __export(main_exports, {
   default: () => LocalOfficePreviewPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian = require("obsidian");
+var import_obsidian2 = require("obsidian");
 
 // node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
@@ -514,9 +514,9 @@ function unzipSync(data, opts) {
 }
 
 // main.ts
-var childProcess = __toESM(require("child_process"), 1);
+var childProcess2 = __toESM(require("child_process"), 1);
 var crypto = __toESM(require("crypto"), 1);
-var fs = __toESM(require("fs"), 1);
+var fs2 = __toESM(require("fs"), 1);
 var os = __toESM(require("os"), 1);
 var path = __toESM(require("path"), 1);
 var url = __toESM(require("url"), 1);
@@ -610,7 +610,51 @@ var en = {
   workbookEncrypted: "The file is not an Office Open XML (ZIP) workbook. It is probably password-protected (encrypted) or a legacy .xls file with a different extension.",
   workbookEncryptedHint: "Fast preview cannot read encrypted workbooks. Remove the password in Excel, or use PDF Preview if the file is a renamed legacy workbook.",
   workbookUnreadable: "The file could not be read as an Excel workbook ({detail}).",
-  workbookUnreadableHint: "The file may be corrupted or incompletely downloaded. Check that it opens in Excel; if it is stored in OneDrive, wait for synchronization to finish and press Retry."
+  workbookUnreadableHint: "The file may be corrupted or incompletely downloaded. Check that it opens in Excel; if it is stored in OneDrive, wait for synchronization to finish and press Retry.",
+  // PDF engines
+  officeProtectedView: "The file has an Internet zone mark (downloaded file), so Microsoft Office would open it in Protected View. Protected View is not bypassed. Unblock the file in its Properties if you trust it, or use LibreOffice.",
+  officeNotInstalled: "Microsoft {app} is not installed or not registered for automation.",
+  officeOnlyWindows: "Microsoft Office conversion is only available on Windows.",
+  officeOnlyWindowsChooseOther: 'Microsoft Office conversion is only available on Windows. Choose "Auto" or "LibreOffice" as the PDF conversion engine in the plugin settings.',
+  officeTimeout: "Microsoft {app} did not finish within {seconds} seconds and was stopped.",
+  libreOfficeNotFound: "LibreOffice (soffice) was not found.",
+  noEngineWindows: "No PDF conversion engine is available. Install Microsoft Office (Excel / Word / PowerPoint) or LibreOffice. If LibreOffice is installed in a custom folder, set the soffice.exe path in the plugin settings.",
+  noEngineOther: "No PDF conversion engine is available. Install LibreOffice (Microsoft Office conversion is only available on Windows). If it is installed in a custom location, set the soffice path in the plugin settings.",
+  // Inline previews (embeds)
+  embedNotLoaded: "The preview is created when this embed scrolls into view.",
+  embedConverting: "Converting to PDF...",
+  embedQueued: "Waiting for other conversions to finish...",
+  embedWaitingForFile: "Waiting for the file to download...",
+  embedLoadingPdf: "Loading PDF...",
+  embedFailed: "Could not show the inline preview.",
+  embedCollapse: "Collapse",
+  embedExpand: "Expand",
+  embedPrevPage: "Previous page",
+  embedNextPage: "Next page",
+  embedPageNumber: "Page number",
+  embedZoomIn: "Zoom in",
+  embedZoomOut: "Zoom out",
+  embedFitWidth: "Fit width",
+  embedOpenInObsidian: "Open in Obsidian (Ctrl/Cmd+click: new tab)",
+  embedOpenExternal: "Open in default app",
+  embedReload: "Convert again",
+  // Settings (engine, embeds, cache)
+  settingPdfEngine: "PDF conversion engine",
+  settingPdfEngineDesc: "Used for PDF previews and inline previews. Auto uses Microsoft Office on Windows when available, otherwise LibreOffice.",
+  engineAuto: "Auto",
+  engineMsOffice: "Microsoft Office (Windows)",
+  engineLibreOffice: "LibreOffice",
+  engineStatusChecking: "Detecting Microsoft Office...",
+  engineStatusNotWindows: "Microsoft Office conversion is only available on Windows; LibreOffice is used.",
+  engineStatus: "Microsoft Office detection: {apps}",
+  engineDetected: "available",
+  engineNotDetected: "not found",
+  settingEmbedHeight: "Inline preview height",
+  settingEmbedHeightDesc: "Height in pixels of embedded Office previews (![[file.xlsx]]). A single embed can override it with ![[file.xlsx|600]] or ![[file.xlsx#height=600]].",
+  settingCache: "PDF cache",
+  settingCacheDesc: "Converted PDFs are cached outside the vault: {path}",
+  settingCacheClear: "Clear cache",
+  settingCacheSize: "Current size: {size}"
 };
 var ja = {
   commandRefresh: "\u73FE\u5728\u306E\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u66F4\u65B0",
@@ -692,7 +736,51 @@ var ja = {
   workbookEncrypted: "Office Open XML\uFF08ZIP\uFF09\u5F62\u5F0F\u306E\u30D6\u30C3\u30AF\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u30D1\u30B9\u30EF\u30FC\u30C9\u3067\u4FDD\u8B77\uFF08\u6697\u53F7\u5316\uFF09\u3055\u308C\u3066\u3044\u308B\u304B\u3001\u62E1\u5F35\u5B50\u3060\u3051\u304C\u7570\u306A\u308B\u65E7\u5F62\u5F0F\u306E .xls \u30D5\u30A1\u30A4\u30EB\u306E\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002",
   workbookEncryptedHint: "\u6697\u53F7\u5316\u3055\u308C\u305F\u30D6\u30C3\u30AF\u306F\u9AD8\u901F\u30D7\u30EC\u30D3\u30E5\u30FC\u3067\u304D\u307E\u305B\u3093\u3002Excel \u3067\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u89E3\u9664\u3059\u308B\u304B\u3001\u65E7\u5F62\u5F0F\u306E\u30D5\u30A1\u30A4\u30EB\u306E\u5834\u5408\u306F\u300CPDF\u30D7\u30EC\u30D3\u30E5\u30FC\u300D\u3092\u4F7F\u7528\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   workbookUnreadable: "Excel \u30D6\u30C3\u30AF\u3068\u3057\u3066\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\uFF08{detail}\uFF09\u3002",
-  workbookUnreadableHint: "\u30D5\u30A1\u30A4\u30EB\u304C\u7834\u640D\u3057\u3066\u3044\u308B\u304B\u3001\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u304C\u5B8C\u4E86\u3057\u3066\u3044\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002Excel \u3067\u958B\u3051\u308B\u304B\u78BA\u8A8D\u3057\u3001OneDrive \u306B\u4FDD\u5B58\u3055\u308C\u3066\u3044\u308B\u5834\u5408\u306F\u540C\u671F\u306E\u5B8C\u4E86\u3092\u5F85\u3063\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+  workbookUnreadableHint: "\u30D5\u30A1\u30A4\u30EB\u304C\u7834\u640D\u3057\u3066\u3044\u308B\u304B\u3001\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u304C\u5B8C\u4E86\u3057\u3066\u3044\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002Excel \u3067\u958B\u3051\u308B\u304B\u78BA\u8A8D\u3057\u3001OneDrive \u306B\u4FDD\u5B58\u3055\u308C\u3066\u3044\u308B\u5834\u5408\u306F\u540C\u671F\u306E\u5B8C\u4E86\u3092\u5F85\u3063\u3066\u304B\u3089\u300C\u518D\u8A66\u884C\u300D\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  // PDF engines
+  officeProtectedView: "\u3053\u306E\u30D5\u30A1\u30A4\u30EB\u306B\u306F\u30A4\u30F3\u30BF\u30FC\u30CD\u30C3\u30C8\u30BE\u30FC\u30F3\u306E\u5370\uFF08\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u3057\u305F\u30D5\u30A1\u30A4\u30EB\uFF09\u304C\u3042\u308B\u305F\u3081\u3001Microsoft Office \u3067\u306F\u4FDD\u8B77\u30D3\u30E5\u30FC\u3067\u958B\u304B\u308C\u307E\u3059\u3002\u4FDD\u8B77\u30D3\u30E5\u30FC\u306F\u89E3\u9664\u3057\u307E\u305B\u3093\u3002\u4FE1\u983C\u3067\u304D\u308B\u30D5\u30A1\u30A4\u30EB\u3067\u3042\u308C\u3070\u3001\u30D5\u30A1\u30A4\u30EB\u306E\u30D7\u30ED\u30D1\u30C6\u30A3\u3067\u300C\u8A31\u53EF\u3059\u308B\u300D\u306B\u30C1\u30A7\u30C3\u30AF\u3059\u308B\u304B\u3001LibreOffice \u3092\u4F7F\u3063\u3066\u304F\u3060\u3055\u3044\u3002",
+  officeNotInstalled: "Microsoft {app} \u304C\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3055\u308C\u3066\u3044\u306A\u3044\u304B\u3001\u30AA\u30FC\u30C8\u30E1\u30FC\u30B7\u30E7\u30F3\u7528\u306B\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002",
+  officeOnlyWindows: "Microsoft Office \u306B\u3088\u308B\u5909\u63DB\u306F Windows \u3067\u306E\u307F\u5229\u7528\u3067\u304D\u307E\u3059\u3002",
+  officeOnlyWindowsChooseOther: "Microsoft Office \u306B\u3088\u308B\u5909\u63DB\u306F Windows \u3067\u306E\u307F\u5229\u7528\u3067\u304D\u307E\u3059\u3002\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u306E\u300CPDF \u5909\u63DB\u30A8\u30F3\u30B8\u30F3\u300D\u3067\u300C\u81EA\u52D5\u300D\u307E\u305F\u306F\u300CLibreOffice\u300D\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002",
+  officeTimeout: "Microsoft {app} \u304C {seconds} \u79D2\u4EE5\u5185\u306B\u7D42\u4E86\u3057\u306A\u304B\u3063\u305F\u305F\u3081\u505C\u6B62\u3057\u307E\u3057\u305F\u3002",
+  libreOfficeNotFound: "LibreOffice\uFF08soffice\uFF09\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002",
+  noEngineWindows: "\u5229\u7528\u3067\u304D\u308B PDF \u5909\u63DB\u30A8\u30F3\u30B8\u30F3\u304C\u3042\u308A\u307E\u305B\u3093\u3002Microsoft Office\uFF08Excel / Word / PowerPoint\uFF09\u307E\u305F\u306F LibreOffice \u3092\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3057\u3066\u304F\u3060\u3055\u3044\u3002LibreOffice \u3092\u72EC\u81EA\u306E\u30D5\u30A9\u30EB\u30C0\u306B\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3057\u305F\u5834\u5408\u306F\u3001\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u3067 soffice.exe \u306E\u30D1\u30B9\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  noEngineOther: "\u5229\u7528\u3067\u304D\u308B PDF \u5909\u63DB\u30A8\u30F3\u30B8\u30F3\u304C\u3042\u308A\u307E\u305B\u3093\u3002LibreOffice \u3092\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3057\u3066\u304F\u3060\u3055\u3044\uFF08Microsoft Office \u306B\u3088\u308B\u5909\u63DB\u306F Windows \u3067\u306E\u307F\u5229\u7528\u3067\u304D\u307E\u3059\uFF09\u3002\u72EC\u81EA\u306E\u5834\u6240\u306B\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3057\u305F\u5834\u5408\u306F\u3001\u30D7\u30E9\u30B0\u30A4\u30F3\u8A2D\u5B9A\u3067 soffice \u306E\u30D1\u30B9\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  // Inline previews (embeds)
+  embedNotLoaded: "\u753B\u9762\u5185\u306B\u8868\u793A\u3055\u308C\u308B\u3068\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u4F5C\u6210\u3057\u307E\u3059\u3002",
+  embedConverting: "PDF \u306B\u5909\u63DB\u3057\u3066\u3044\u307E\u3059...",
+  embedQueued: "\u4ED6\u306E\u5909\u63DB\u304C\u7D42\u308F\u308B\u306E\u3092\u5F85\u3063\u3066\u3044\u307E\u3059...",
+  embedWaitingForFile: "\u30D5\u30A1\u30A4\u30EB\u306E\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u3092\u5F85\u3063\u3066\u3044\u307E\u3059...",
+  embedLoadingPdf: "PDF \u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059...",
+  embedFailed: "\u57CB\u3081\u8FBC\u307F\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  embedCollapse: "\u6298\u308A\u305F\u305F\u3080",
+  embedExpand: "\u5C55\u958B\u3059\u308B",
+  embedPrevPage: "\u524D\u306E\u30DA\u30FC\u30B8",
+  embedNextPage: "\u6B21\u306E\u30DA\u30FC\u30B8",
+  embedPageNumber: "\u30DA\u30FC\u30B8\u756A\u53F7",
+  embedZoomIn: "\u62E1\u5927",
+  embedZoomOut: "\u7E2E\u5C0F",
+  embedFitWidth: "\u5E45\u306B\u5408\u308F\u305B\u308B",
+  embedOpenInObsidian: "Obsidian \u3067\u958B\u304F\uFF08Ctrl/Cmd+\u30AF\u30EA\u30C3\u30AF\u3067\u65B0\u3057\u3044\u30BF\u30D6\uFF09",
+  embedOpenExternal: "\u65E2\u5B9A\u306E\u30A2\u30D7\u30EA\u3067\u958B\u304F",
+  embedReload: "\u518D\u5909\u63DB",
+  // Settings (engine, embeds, cache)
+  settingPdfEngine: "PDF \u5909\u63DB\u30A8\u30F3\u30B8\u30F3",
+  settingPdfEngineDesc: "PDF \u30D7\u30EC\u30D3\u30E5\u30FC\u3068\u57CB\u3081\u8FBC\u307F\u30D7\u30EC\u30D3\u30E5\u30FC\u306B\u4F7F\u3044\u307E\u3059\u3002\u300C\u81EA\u52D5\u300D\u306F Windows \u3067 Microsoft Office \u304C\u4F7F\u3048\u308C\u3070\u305D\u308C\u3092\u512A\u5148\u3057\u3001\u4F7F\u3048\u306A\u3051\u308C\u3070 LibreOffice \u3092\u4F7F\u3044\u307E\u3059\u3002",
+  engineAuto: "\u81EA\u52D5",
+  engineMsOffice: "Microsoft Office\uFF08Windows\uFF09",
+  engineLibreOffice: "LibreOffice",
+  engineStatusChecking: "Microsoft Office \u3092\u691C\u51FA\u3057\u3066\u3044\u307E\u3059...",
+  engineStatusNotWindows: "Microsoft Office \u306B\u3088\u308B\u5909\u63DB\u306F Windows \u3067\u306E\u307F\u5229\u7528\u3067\u304D\u307E\u3059\u3002LibreOffice \u3092\u4F7F\u3044\u307E\u3059\u3002",
+  engineStatus: "Microsoft Office \u306E\u691C\u51FA\u7D50\u679C: {apps}",
+  engineDetected: "\u5229\u7528\u53EF\u80FD",
+  engineNotDetected: "\u898B\u3064\u304B\u308A\u307E\u305B\u3093",
+  settingEmbedHeight: "\u57CB\u3081\u8FBC\u307F\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u9AD8\u3055",
+  settingEmbedHeightDesc: "\u30CE\u30FC\u30C8\u306B\u57CB\u3081\u8FBC\u3093\u3060 Office \u30D5\u30A1\u30A4\u30EB\uFF08![[file.xlsx]]\uFF09\u306E\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u9AD8\u3055\uFF08\u30D4\u30AF\u30BB\u30EB\uFF09\u3067\u3059\u3002\u500B\u5225\u306B ![[file.xlsx|600]] \u3084 ![[file.xlsx#height=600]] \u3067\u5909\u66F4\u3067\u304D\u307E\u3059\u3002",
+  settingCache: "PDF \u30AD\u30E3\u30C3\u30B7\u30E5",
+  settingCacheDesc: "\u5909\u63DB\u3057\u305F PDF \u306F Vault \u306E\u5916\u306B\u30AD\u30E3\u30C3\u30B7\u30E5\u3055\u308C\u307E\u3059: {path}",
+  settingCacheClear: "\u30AD\u30E3\u30C3\u30B7\u30E5\u3092\u524A\u9664",
+  settingCacheSize: "\u73FE\u5728\u306E\u30B5\u30A4\u30BA: {size}"
 };
 var MESSAGES = { en, ja };
 var currentLocale = "en";
@@ -731,6 +819,852 @@ function t(key, params = {}) {
   );
 }
 
+// concurrency.ts
+var ConcurrencyLimiter = class {
+  constructor(limit) {
+    this.limit = limit;
+    this.active = 0;
+    this.waiting = [];
+  }
+  get pending() {
+    return this.waiting.length;
+  }
+  get running() {
+    return this.active;
+  }
+  async run(task, onQueued) {
+    if (this.active >= this.limit) {
+      onQueued == null ? void 0 : onQueued();
+      await new Promise((resolve) => this.waiting.push(resolve));
+    }
+    this.active += 1;
+    try {
+      return await task();
+    } finally {
+      this.active -= 1;
+      const next = this.waiting.shift();
+      if (next) next();
+    }
+  }
+};
+
+// office-com.ts
+var childProcess = __toESM(require("child_process"), 1);
+var fs = __toESM(require("fs"), 1);
+var OfficeConversionError = class extends Error {
+  constructor(code, message, app = null) {
+    super(message);
+    this.name = "OfficeConversionError";
+    this.code = code;
+    this.app = app;
+  }
+};
+var PROG_IDS = {
+  excel: "Excel.Application",
+  word: "Word.Application",
+  powerpoint: "PowerPoint.Application"
+};
+var PROCESS_NAMES = {
+  excel: "EXCEL",
+  word: "WINWORD",
+  powerpoint: "POWERPNT"
+};
+var KIND_BY_EXTENSION = {
+  xls: "excel",
+  xlsx: "excel",
+  xlsm: "excel",
+  doc: "word",
+  docx: "word",
+  ppt: "powerpoint",
+  pptx: "powerpoint",
+  pps: "powerpoint",
+  ppsx: "powerpoint"
+};
+function getOfficeAppKind(extension) {
+  var _a2;
+  return (_a2 = KIND_BY_EXTENSION[extension.replace(/^\./, "").toLowerCase()]) != null ? _a2 : null;
+}
+function getOfficeAppLabel(kind) {
+  return kind === "excel" ? "Excel" : kind === "word" ? "Word" : "PowerPoint";
+}
+var MicrosoftOfficeConverter = class {
+  constructor(options) {
+    this.options = options;
+    this.detection = /* @__PURE__ */ new Map();
+  }
+  isSupportedPlatform() {
+    var _a2;
+    return ((_a2 = this.options.platform) != null ? _a2 : process.platform) === "win32";
+  }
+  /** Detects whether the Office application is registered for COM automation (cached). */
+  isAvailable(kind) {
+    if (!this.isSupportedPlatform()) return Promise.resolve(false);
+    let pending = this.detection.get(kind);
+    if (!pending) {
+      pending = this.options.detect ? this.options.detect(kind) : detectComRegistration(PROG_IDS[kind]);
+      this.detection.set(kind, pending);
+    }
+    return pending;
+  }
+  /** Forgets cached detection results (e.g. after Office was installed). */
+  resetDetection() {
+    this.detection.clear();
+  }
+  async convert(inputPath, outputPath, kind) {
+    var _a2, _b2;
+    const label = getOfficeAppLabel(kind);
+    if (!this.isSupportedPlatform()) {
+      throw new OfficeConversionError("platform", "Microsoft Office conversion is only available on Windows.", kind);
+    }
+    if (!await this.isAvailable(kind)) {
+      throw new OfficeConversionError("unavailable", `Microsoft ${label} is not installed or not registered for automation.`, kind);
+    }
+    const script = `${(_a2 = this.options.scriptPrelude) != null ? _a2 : ""}
+${buildOfficeExportScript(kind, inputPath, outputPath)}`;
+    const result = await runPowerShell(script, this.options.timeoutMs, (_b2 = this.options.powershellPath) != null ? _b2 : "powershell.exe");
+    if (result.timedOut) {
+      throw new OfficeConversionError(
+        "timeout",
+        `Microsoft ${label} did not finish the PDF export within ${Math.round(this.options.timeoutMs / 1e3)} seconds${result.killedPid ? ` (process ${result.killedPid} was terminated)` : ""}.`,
+        kind
+      );
+    }
+    const errorLine = result.lines.find((line) => line.startsWith("LOPE_ERROR="));
+    if (errorLine || result.exitCode !== 0 || !result.lines.includes("LOPE_OK")) {
+      const detail = errorLine ? errorLine.slice("LOPE_ERROR=".length) : result.stderr.trim() || `exit code ${result.exitCode}`;
+      if (detail.startsWith("LOPE_MACRO")) throw new OfficeConversionError("macro", `Microsoft ${label}: ${detail}`, kind);
+      if (detail.startsWith("LOPE_SHARED")) throw new OfficeConversionError("shared-instance", `Microsoft ${label}: ${detail}`, kind);
+      throw new OfficeConversionError("failed", `Microsoft ${label}: ${detail}`, kind);
+    }
+    if (!fs.existsSync(outputPath)) {
+      throw new OfficeConversionError("failed", `Microsoft ${label} finished without producing a PDF.`, kind);
+    }
+  }
+};
+async function hasInternetZoneMark(filePath, platform = process.platform) {
+  if (platform !== "win32") return false;
+  try {
+    const zone = await fs.promises.readFile(`${filePath}:Zone.Identifier`, "utf8");
+    const match = /ZoneId\s*=\s*(\d+)/i.exec(zone);
+    return Boolean(match && Number.parseInt(match[1], 10) >= 3);
+  } catch (e) {
+    return false;
+  }
+}
+function detectComRegistration(progId) {
+  return new Promise((resolve) => {
+    childProcess.execFile(
+      "reg",
+      ["query", `HKCR\\${progId}\\CLSID`],
+      { windowsHide: true, timeout: 1e4 },
+      (error) => resolve(!error)
+    );
+  });
+}
+function runPowerShell(script, timeoutMs, executable) {
+  return new Promise((resolve, reject) => {
+    var _a2, _b2;
+    const encoded = Buffer.from(script, "utf16le").toString("base64");
+    let child;
+    try {
+      child = childProcess.spawn(
+        executable,
+        ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+        { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
+      );
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    let stdout = "";
+    let stderr = "";
+    let ownPid = null;
+    let timedOut = false;
+    let killedPid = null;
+    let settled = false;
+    (_a2 = child.stdout) == null ? void 0 : _a2.on("data", (chunk) => {
+      stdout += chunk.toString("utf8");
+      const match = /LOPE_PID=(\d+)/.exec(stdout);
+      if (match) ownPid = Number.parseInt(match[1], 10);
+    });
+    (_b2 = child.stderr) == null ? void 0 : _b2.on("data", (chunk) => {
+      stderr += chunk.toString("utf8");
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        child.kill();
+      } catch (e) {
+      }
+      if (ownPid) {
+        killedPid = ownPid;
+        childProcess.execFile("taskkill", ["/PID", String(ownPid), "/T", "/F"], { windowsHide: true }, () => void 0);
+      }
+    }, timeoutMs);
+    const finish = (exitCode) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({
+        exitCode,
+        lines: stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+        stderr,
+        timedOut,
+        killedPid
+      });
+    };
+    child.on("error", (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (code) => finish(code));
+  });
+}
+function psString(value) {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+function buildOfficeExportScript(kind, inputPath, outputPath) {
+  const parts = KIND_SCRIPTS[kind];
+  return `
+$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+if (-not (Test-Path function:New-LopeComObject)) { function New-LopeComObject([string]$progId) { New-Object -ComObject $progId } }
+if (-not (Test-Path function:Get-LopeProcessIds)) { function Get-LopeProcessIds([string]$name) { @(Get-Process -Name $name -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) } }
+if (-not (Test-Path function:Test-LopeProcess)) { function Test-LopeProcess([int]$id) { [bool](Get-Process -Id $id -ErrorAction SilentlyContinue) } }
+if (-not (Test-Path function:Stop-LopeProcess)) { function Stop-LopeProcess([int]$id) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
+if (-not (Test-Path function:Release-LopeCom)) { function Release-LopeCom($object) { if ($null -ne $object) { try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($object) } catch {} } } }
+
+$inputPath = ${psString(inputPath)}
+$outputPath = ${psString(outputPath)}
+$kind = '${kind}'
+# Omitted COM argument. Tests replace it, because PowerShell script mocks cannot receive Missing.Value.
+$missing = if (Test-Path variable:global:LopeMissing) { $global:LopeMissing } else { [System.Reflection.Missing]::Value }
+# A random password: password-protected files then fail to open instead of showing a prompt.
+$noPassword = 'lope-no-password-' + [guid]::NewGuid().ToString('N')
+$app = $null
+$doc = $null
+$ownsApp = $false
+$ownPid = 0
+$saved = @{}
+$exitCode = 0
+try {
+  $before = @(Get-LopeProcessIds '${PROCESS_NAMES[kind]}')
+  $app = New-LopeComObject '${PROG_IDS[kind]}'
+  $after = @(Get-LopeProcessIds '${PROCESS_NAMES[kind]}')
+  $newIds = @($after | Where-Object { $before -notcontains $_ })
+  if ($newIds.Count -ge 1) { $ownsApp = $true }
+  if ($newIds.Count -eq 1) { $ownPid = [int]$newIds[0]; Write-Output "LOPE_PID=$ownPid" }
+  if (-not $ownsApp -and $kind -ne 'powerpoint') {
+    throw 'LOPE_SHARED: Office returned an instance that was already running; the conversion was skipped so that it is not affected.'
+  }
+
+  # Never show "install this feature" prompts.
+  if ($ownsApp) { try { $app.FeatureInstall = 0 } catch {} }
+  # Force-disable macros before opening anything.
+  $saved['AutomationSecurity'] = $app.AutomationSecurity
+  $app.AutomationSecurity = 3
+  if ($app.AutomationSecurity -ne 3) { throw 'LOPE_MACRO: macros could not be force-disabled.' }
+${parts.body}
+  if (-not (Test-Path -LiteralPath $outputPath)) { throw 'Office finished without producing a PDF.' }
+  Write-Output 'LOPE_OK'
+} catch {
+  $exitCode = 2
+  Write-Output ('LOPE_ERROR=' + ($_.Exception.Message -replace '[\\r\\n]+', ' '))
+} finally {
+  if ($null -ne $doc) {
+    try { ${parts.close} } catch {}
+    Release-LopeCom $doc
+    $doc = $null
+  }
+  if ($null -ne $app) {
+${parts.restore}
+    if ($saved.ContainsKey('AutomationSecurity')) { try { $app.AutomationSecurity = $saved['AutomationSecurity'] } catch {} }
+    if ($ownsApp) { try { ${parts.quit} } catch {} }
+    Release-LopeCom $app
+    $app = $null
+  }
+  [GC]::Collect()
+  [GC]::WaitForPendingFinalizers()
+  [GC]::Collect()
+  if ($ownsApp -and $ownPid -gt 0) {
+    for ($i = 0; $i -lt 20 -and (Test-LopeProcess $ownPid); $i++) { Start-Sleep -Milliseconds 250 }
+    if (Test-LopeProcess $ownPid) { Stop-LopeProcess $ownPid; Write-Output "LOPE_KILLED=$ownPid" }
+  }
+}
+exit $exitCode
+`;
+}
+var KIND_SCRIPTS = {
+  excel: {
+    body: `
+  $app.Visible = $false
+  $app.DisplayAlerts = $false
+  $app.ScreenUpdating = $false
+  $app.EnableEvents = $false
+  $app.AskToUpdateLinks = $false
+  try { $app.Interactive = $false } catch {}
+  # Workbooks.Open(FileName, UpdateLinks=0, ReadOnly=true, Format, Password, WriteResPassword,
+  #   IgnoreReadOnlyRecommended=true, Origin, Delimiter, Editable=false, Notify=false, Converter, AddToMru=false)
+  $doc = $app.Workbooks.Open($inputPath, 0, $true, $missing, $noPassword, $missing, $true, $missing, $missing, $false, $false, $missing, $false)
+  # ExportAsFixedFormat(Type=xlTypePDF, Filename, Quality=standard, IncludeDocProperties=false,
+  #   IgnorePrintAreas=false, From, To, OpenAfterPublish=false)
+  $doc.ExportAsFixedFormat(0, $outputPath, 0, $false, $false, $missing, $missing, $false)`,
+    close: "$doc.Close($false)",
+    restore: "",
+    quit: "$app.Quit()"
+  },
+  word: {
+    body: `
+  $app.Visible = $false
+  $app.ScreenUpdating = $false
+  $saved['DisplayAlerts'] = $app.DisplayAlerts
+  $app.DisplayAlerts = 0
+  # Word keeps these options per user; they are restored afterwards.
+  $options = $app.Options
+  $saved['UpdateLinksAtOpen'] = $options.UpdateLinksAtOpen
+  $options.UpdateLinksAtOpen = $false
+  $saved['UpdateFieldsAtPrint'] = $options.UpdateFieldsAtPrint
+  $options.UpdateFieldsAtPrint = $false
+  $saved['UpdateLinksAtPrint'] = $options.UpdateLinksAtPrint
+  $options.UpdateLinksAtPrint = $false
+  # Documents.Open(FileName, ConfirmConversions=false, ReadOnly=true, AddToRecentFiles=false,
+  #   PasswordDocument, PasswordTemplate, Revert=false, WritePasswordDocument, WritePasswordTemplate,
+  #   Format, Encoding, Visible=false, OpenAndRepair=false, DocumentDirection, NoEncodingDialog=true)
+  $doc = $app.Documents.Open($inputPath, $false, $true, $false, $noPassword, $noPassword, $false, $missing, $missing, $missing, $missing, $false, $false, $missing, $true)
+  # ExportAsFixedFormat(OutputFileName, wdExportFormatPDF=17, OpenAfterExport=false, OptimizeFor=print,
+  #   Range=all, From, To, Item=content, IncludeDocProps=false, KeepIRM=true, CreateBookmarks=none,
+  #   DocStructureTags=true, BitmapMissingFonts=true, UseISO19005_1=false)
+  $doc.ExportAsFixedFormat($outputPath, 17, $false, 0, 0, 1, 1, 0, $false, $true, 0, $true, $true, $false)`,
+    close: "$doc.Close(0)",
+    restore: `
+    $wordOptions = $null
+    try { $wordOptions = $app.Options } catch {}
+    if ($null -ne $wordOptions) {
+      foreach ($name in @('UpdateLinksAtOpen', 'UpdateFieldsAtPrint', 'UpdateLinksAtPrint')) {
+        if ($saved.ContainsKey($name)) { try { $wordOptions.$name = $saved[$name] } catch {} }
+      }
+    }
+    if ($saved.ContainsKey('DisplayAlerts')) { try { $app.DisplayAlerts = $saved['DisplayAlerts'] } catch {} }`,
+    quit: "$app.Quit(0)"
+  },
+  powerpoint: {
+    body: `
+  $saved['DisplayAlerts'] = $app.DisplayAlerts
+  $app.DisplayAlerts = 1
+  # Presentations.Open(FileName, ReadOnly=msoTrue, Untitled=msoFalse, WithWindow=msoFalse)
+  $doc = $app.Presentations.Open($inputPath, -1, 0, 0)
+  try {
+    # ExportAsFixedFormat(Path, ppFixedFormatTypePDF=2)
+    $doc.ExportAsFixedFormat($outputPath, 2)
+  } catch {
+    # Some PowerShell/Office combinations reject the optional arguments; SaveAs(ppSaveAsPDF=32)
+    # writes the same PDF from the read-only temporary copy.
+    $doc.SaveAs($outputPath, 32)
+  }`,
+    close: "$doc.Close()",
+    restore: `
+    if ($saved.ContainsKey('DisplayAlerts')) { try { $app.DisplayAlerts = $saved['DisplayAlerts'] } catch {} }`,
+    // Quit only when no other presentation is open in the instance this conversion started.
+    quit: "if ($app.Presentations.Count -eq 0) { $app.Quit() }"
+  }
+};
+
+// embed.ts
+var import_obsidian = require("obsidian");
+var EMBED_EXTENSIONS = ["xlsx", "xlsm", "xls", "docx", "doc", "pptx", "ppt", "ppsx", "pps"];
+var ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+var MIN_EMBED_HEIGHT = 120;
+var MAX_EMBED_HEIGHT = 4e3;
+var PAGE_GAP = 8;
+function registerOfficeEmbeds(plugin, host) {
+  const registry = host.app.embedRegistry;
+  if (!registry || typeof registry.registerExtension !== "function") {
+    console.warn("[local-office-preview-enhanced] This Obsidian version has no embed registry; inline previews are disabled.");
+    return [];
+  }
+  const registered = [];
+  for (const extension of host.extensions) {
+    try {
+      registry.registerExtension(extension, (ctx, file, subpath) => new OfficeEmbed(host, ctx, file, subpath));
+      registered.push(extension);
+    } catch (error) {
+      console.warn(`[local-office-preview-enhanced] Could not register the inline preview for .${extension}.`, error);
+    }
+  }
+  plugin.register(() => {
+    for (const extension of registered) {
+      try {
+        registry.unregisterExtension(extension);
+      } catch (e) {
+      }
+    }
+  });
+  return registered;
+}
+function parseEmbedOptions(subpath, alt) {
+  var _a2, _b2, _c;
+  let height = null;
+  let page = null;
+  if (subpath && subpath.startsWith("#")) {
+    const params = new URLSearchParams(subpath.slice(1));
+    const h = Number.parseInt((_a2 = params.get("height")) != null ? _a2 : "", 10);
+    if (Number.isFinite(h) && h > 0) height = h;
+    const p = Number.parseInt((_b2 = params.get("page")) != null ? _b2 : "", 10);
+    if (Number.isFinite(p) && p > 0) page = p;
+  }
+  if (height === null && alt) {
+    const match = /^\s*(\d+)\s*(?:x\s*(\d+))?\s*$/.exec(alt);
+    if (match) height = Number.parseInt((_c = match[2]) != null ? _c : match[1], 10);
+  }
+  if (height !== null) height = Math.min(MAX_EMBED_HEIGHT, Math.max(MIN_EMBED_HEIGHT, height));
+  return { height, page };
+}
+var OfficeEmbed = class extends import_obsidian.Component {
+  constructor(host, ctx, file, subpath) {
+    var _a2;
+    super();
+    this.navButtons = [];
+    this.collapsed = false;
+    this.started = false;
+    this.loadToken = 0;
+    this.visibilityObserver = null;
+    this.pageObserver = null;
+    this.resizeObserver = null;
+    this.pdf = null;
+    this.pages = [];
+    this.zoom = { kind: "fit" };
+    this.currentPage = 1;
+    this.lastWidth = 0;
+    this.scrollFrame = 0;
+    this.host = host;
+    this.app = ctx.app;
+    this.containerEl = ctx.containerEl;
+    this.file = file;
+    this.subpath = subpath || "";
+    const options = parseEmbedOptions(this.subpath, this.containerEl.getAttribute("alt"));
+    this.initialPage = options.page;
+    const height = (_a2 = options.height) != null ? _a2 : clampHeight(host.getEmbedHeight());
+    this.containerEl.addClass("local-office-embed-container", "interactive-child");
+    this.rootEl = this.containerEl.createDiv({ cls: "local-office-embed" });
+    this.rootEl.setAttr("data-extension", file.extension);
+    const header = this.rootEl.createDiv({ cls: "local-office-embed-header" });
+    this.toggleButton = this.button(header, "\u25BE", t("embedCollapse"), () => this.setCollapsed(!this.collapsed));
+    this.toggleButton.addClass("local-office-embed-toggle");
+    const title = header.createDiv({ cls: "local-office-embed-title", text: file.name });
+    title.setAttr("title", file.path);
+    const nav = header.createDiv({ cls: "local-office-embed-nav" });
+    this.navButtons.push(this.button(nav, "\u2039", t("embedPrevPage"), () => this.goToPage(this.currentPage - 1)));
+    this.pageInput = nav.createEl("input", { cls: "local-office-embed-page-input" });
+    this.pageInput.type = "number";
+    this.pageInput.min = "1";
+    this.pageInput.value = "1";
+    this.pageInput.setAttr("aria-label", t("embedPageNumber"));
+    this.pageInput.addEventListener("change", () => this.goToPage(Number.parseInt(this.pageInput.value, 10)));
+    this.pageInput.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Enter") this.goToPage(Number.parseInt(this.pageInput.value, 10));
+    });
+    this.pageCountEl = nav.createSpan({ cls: "local-office-embed-page-count", text: "/ -" });
+    this.navButtons.push(this.button(nav, "\u203A", t("embedNextPage"), () => this.goToPage(this.currentPage + 1)));
+    const zoom = header.createDiv({ cls: "local-office-embed-zoom" });
+    this.navButtons.push(this.button(zoom, "\u2212", t("embedZoomOut"), () => this.stepZoom(-1)));
+    this.zoomLabel = zoom.createSpan({ cls: "local-office-embed-zoom-label", text: t("embedFitWidth") });
+    this.navButtons.push(this.button(zoom, "+", t("embedZoomIn"), () => this.stepZoom(1)));
+    this.navButtons.push(this.button(zoom, "\u2194", t("embedFitWidth"), () => this.setZoom({ kind: "fit" })));
+    const actions = header.createDiv({ cls: "local-office-embed-actions" });
+    this.button(
+      actions,
+      "\u2197",
+      t("embedOpenInObsidian"),
+      (event) => this.host.openFile(this.file, event.ctrlKey || event.metaKey)
+    ).addClass("local-office-embed-open");
+    this.button(actions, "\u29C9", t("embedOpenExternal"), () => this.host.openWithDefaultApp(this.file)).addClass(
+      "local-office-embed-open-external"
+    );
+    this.button(actions, "\u27F3", t("embedReload"), () => this.reload(true)).addClass("local-office-embed-reload");
+    this.bodyEl = this.rootEl.createDiv({ cls: "local-office-embed-body" });
+    this.bodyEl.style.height = `${height}px`;
+    this.statusEl = this.bodyEl.createDiv({ cls: "local-office-embed-status" });
+    this.pagesEl = this.bodyEl.createDiv({ cls: "local-office-embed-pages" });
+    this.pagesEl.addEventListener("scroll", () => this.onScroll(), { passive: true });
+    this.setNavEnabled(false);
+    this.setStatus(t("embedNotLoaded"));
+    for (const type of ["click", "mousedown", "pointerdown", "dblclick"]) {
+      this.rootEl.addEventListener(type, (event) => event.stopPropagation());
+    }
+  }
+  onload() {
+    this.registerEvent(
+      this.app.vault.on("modify", (changed) => {
+        if (changed === this.file || changed instanceof import_obsidian.TFile && changed.path === this.file.path) {
+          if (this.started) this.reload(false);
+        }
+      })
+    );
+  }
+  onunload() {
+    var _a2, _b2, _c;
+    this.loadToken += 1;
+    (_a2 = this.visibilityObserver) == null ? void 0 : _a2.disconnect();
+    (_b2 = this.pageObserver) == null ? void 0 : _b2.disconnect();
+    (_c = this.resizeObserver) == null ? void 0 : _c.disconnect();
+    if (this.scrollFrame) cancelAnimationFrame(this.scrollFrame);
+    this.releaseDocument();
+  }
+  /** Called by Obsidian after the component is added. Conversion waits until the embed is visible. */
+  async loadFile() {
+    if (this.started || this.visibilityObserver) return;
+    if (typeof IntersectionObserver === "undefined") {
+      void this.start();
+      return;
+    }
+    this.visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        var _a2;
+        if (entries.some((entry) => entry.isIntersecting)) {
+          (_a2 = this.visibilityObserver) == null ? void 0 : _a2.disconnect();
+          this.visibilityObserver = null;
+          void this.start();
+        }
+      },
+      { rootMargin: "200px 0px" }
+    );
+    this.visibilityObserver.observe(this.rootEl);
+  }
+  async start() {
+    if (this.started) return;
+    this.started = true;
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => this.onResize());
+      this.resizeObserver.observe(this.bodyEl);
+    }
+    if (!this.collapsed) await this.loadPreview(false);
+  }
+  reload(force) {
+    this.started = true;
+    void this.loadPreview(force);
+  }
+  async loadPreview(force) {
+    const token = ++this.loadToken;
+    this.releaseDocument();
+    this.setNavEnabled(false);
+    this.rootEl.removeClass("is-error");
+    this.rootEl.addClass("is-loading");
+    this.setStatus(t("embedConverting"));
+    try {
+      const pdfPath = await this.host.convertToPdf(
+        this.file,
+        force,
+        () => {
+          if (token === this.loadToken) this.setStatus(t("embedWaitingForFile"), t("waitingCloud"));
+        },
+        () => {
+          if (token === this.loadToken) this.setStatus(t("embedQueued"));
+        }
+      );
+      if (token !== this.loadToken) return;
+      this.setStatus(t("embedLoadingPdf"));
+      const [data, pdfjs] = await Promise.all([this.host.readPdf(pdfPath), (0, import_obsidian.loadPdfJs)()]);
+      if (token !== this.loadToken) return;
+      const task = pdfjs.getDocument({ data, isEvalSupported: false });
+      const pdf = await task.promise;
+      if (token !== this.loadToken) {
+        void pdf.destroy();
+        return;
+      }
+      this.pdf = pdf;
+      await this.buildPages(pdf, token);
+    } catch (error) {
+      if (token !== this.loadToken) return;
+      console.error(`[local-office-preview-enhanced] Inline preview failed for ${this.file.path}.`, error);
+      this.showError(error);
+    }
+  }
+  async buildPages(pdf, token) {
+    var _a2, _b2, _c;
+    const first = await pdf.getPage(1);
+    if (token !== this.loadToken) return;
+    const base = first.getViewport({ scale: 1 });
+    this.pagesEl.empty();
+    this.pages = [];
+    (_a2 = this.pageObserver) == null ? void 0 : _a2.disconnect();
+    this.pageObserver = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => this.onPagesIntersect(entries), {
+      root: this.pagesEl,
+      rootMargin: "300px 0px"
+    });
+    for (let index = 0; index < pdf.numPages; index += 1) {
+      const el = this.pagesEl.createDiv({ cls: "local-office-embed-page" });
+      el.setAttr("data-page", index + 1);
+      const slot = {
+        el,
+        canvas: null,
+        renderedScale: 0,
+        rendering: null,
+        visible: false,
+        baseWidth: base.width,
+        baseHeight: base.height,
+        sizeKnown: index === 0
+      };
+      this.pages.push(slot);
+      (_b2 = this.pageObserver) == null ? void 0 : _b2.observe(el);
+    }
+    this.pageCountEl.setText(`/ ${pdf.numPages}`);
+    this.pageInput.max = String(pdf.numPages);
+    this.rootEl.removeClass("is-loading");
+    this.rootEl.addClass("is-loaded");
+    this.statusEl.empty();
+    this.statusEl.style.display = "none";
+    this.setNavEnabled(true);
+    this.lastWidth = this.pagesEl.clientWidth;
+    this.layoutPages();
+    if (!this.pageObserver) {
+      this.pages.forEach((slot) => slot.visible = true);
+      this.pages.forEach((_slot, index) => void this.renderPage(index));
+    }
+    this.goToPage((_c = this.initialPage) != null ? _c : 1);
+    this.updateZoomLabel();
+  }
+  getScale(slot) {
+    if (this.zoom.kind === "scale") return this.zoom.scale;
+    const width = Math.max(100, (this.pagesEl.clientWidth || this.lastWidth || 600) - 2 * PAGE_GAP);
+    return width / slot.baseWidth;
+  }
+  layoutPages() {
+    for (const slot of this.pages) {
+      const scale = this.getScale(slot);
+      slot.el.style.width = `${Math.floor(slot.baseWidth * scale)}px`;
+      slot.el.style.height = `${Math.floor(slot.baseHeight * scale)}px`;
+    }
+  }
+  onPagesIntersect(entries) {
+    var _a2;
+    for (const entry of entries) {
+      const index = Number.parseInt((_a2 = entry.target.getAttribute("data-page")) != null ? _a2 : "0", 10) - 1;
+      const slot = this.pages[index];
+      if (!slot) continue;
+      slot.visible = entry.isIntersecting;
+      if (slot.visible) void this.renderPage(index);
+      else this.releasePage(slot);
+    }
+  }
+  async renderPage(index) {
+    var _a2, _b2;
+    const slot = this.pages[index];
+    const pdf = this.pdf;
+    if (!slot || !pdf || !slot.visible) return;
+    const token = this.loadToken;
+    let scale = this.getScale(slot);
+    if (slot.canvas && Math.abs(slot.renderedScale - scale) < 1e-3) return;
+    (_a2 = slot.rendering) == null ? void 0 : _a2.cancel();
+    try {
+      const page = await pdf.getPage(index + 1);
+      if (token !== this.loadToken || !slot.visible) return;
+      if (!slot.sizeKnown) {
+        const base = page.getViewport({ scale: 1 });
+        slot.baseWidth = base.width;
+        slot.baseHeight = base.height;
+        slot.sizeKnown = true;
+        scale = this.getScale(slot);
+        slot.el.style.width = `${Math.floor(base.width * scale)}px`;
+        slot.el.style.height = `${Math.floor(base.height * scale)}px`;
+      }
+      const ratio = Math.min(window.devicePixelRatio || 1, 3);
+      const viewport = page.getViewport({ scale: scale * ratio });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      canvas.addClass("local-office-embed-canvas");
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      const task = page.render({ canvasContext: context, canvas, viewport });
+      slot.rendering = task;
+      await task.promise;
+      if (slot.rendering === task) slot.rendering = null;
+      if (token !== this.loadToken || !slot.visible) return;
+      (_b2 = slot.canvas) == null ? void 0 : _b2.remove();
+      slot.canvas = canvas;
+      slot.renderedScale = scale;
+      slot.el.appendChild(canvas);
+      slot.el.addClass("is-rendered");
+    } catch (error) {
+      const name = error == null ? void 0 : error.name;
+      if (name !== "RenderingCancelledException") {
+        console.warn(`[local-office-preview-enhanced] Could not render page ${index + 1} of ${this.file.path}.`, error);
+      }
+    }
+  }
+  releasePage(slot) {
+    var _a2;
+    (_a2 = slot.rendering) == null ? void 0 : _a2.cancel();
+    slot.rendering = null;
+    if (slot.canvas) {
+      slot.canvas.width = 0;
+      slot.canvas.height = 0;
+      slot.canvas.remove();
+      slot.canvas = null;
+      slot.renderedScale = 0;
+      slot.el.removeClass("is-rendered");
+    }
+  }
+  rerenderVisible() {
+    this.layoutPages();
+    this.pages.forEach((slot, index) => {
+      if (slot.visible) void this.renderPage(index);
+    });
+  }
+  onResize() {
+    const width = this.pagesEl.clientWidth;
+    if (!this.pdf || width === 0 || Math.abs(width - this.lastWidth) < 2) return;
+    this.lastWidth = width;
+    if (this.zoom.kind === "fit") {
+      const page = this.currentPage;
+      this.rerenderVisible();
+      this.scrollToPage(page);
+    }
+  }
+  onScroll() {
+    if (this.scrollFrame) return;
+    this.scrollFrame = requestAnimationFrame(() => {
+      this.scrollFrame = 0;
+      this.updateCurrentPage();
+    });
+  }
+  updateCurrentPage() {
+    if (!this.pages.length) return;
+    const top = this.pagesEl.scrollTop;
+    const middle = top + this.pagesEl.clientHeight / 3;
+    let current = 1;
+    for (let index = 0; index < this.pages.length; index += 1) {
+      if (this.pages[index].el.offsetTop <= middle) current = index + 1;
+      else break;
+    }
+    this.setCurrentPage(current);
+  }
+  setCurrentPage(page) {
+    this.currentPage = page;
+    if (this.pageInput.ownerDocument.activeElement !== this.pageInput) this.pageInput.value = String(page);
+    this.rootEl.setAttr("data-current-page", page);
+  }
+  goToPage(page) {
+    if (!this.pages.length || !Number.isFinite(page)) {
+      this.pageInput.value = String(this.currentPage);
+      return;
+    }
+    const target = Math.min(this.pages.length, Math.max(1, Math.round(page)));
+    this.scrollToPage(target);
+    this.setCurrentPage(target);
+    this.pageInput.value = String(target);
+  }
+  scrollToPage(page) {
+    const slot = this.pages[page - 1];
+    if (!slot) return;
+    this.pagesEl.scrollTop = Math.max(0, slot.el.offsetTop - PAGE_GAP);
+  }
+  stepZoom(direction) {
+    var _a2, _b2, _c;
+    const current = this.pages.length ? this.getScale((_a2 = this.pages[this.currentPage - 1]) != null ? _a2 : this.pages[0]) : 1;
+    let next = current;
+    if (direction > 0) next = (_b2 = ZOOM_STEPS.find((step) => step > current + 1e-3)) != null ? _b2 : ZOOM_STEPS[ZOOM_STEPS.length - 1];
+    else next = (_c = [...ZOOM_STEPS].reverse().find((step) => step < current - 1e-3)) != null ? _c : ZOOM_STEPS[0];
+    this.setZoom({ kind: "scale", scale: next });
+  }
+  setZoom(zoom) {
+    const page = this.currentPage;
+    this.zoom = zoom;
+    this.updateZoomLabel();
+    this.rerenderVisible();
+    this.scrollToPage(page);
+  }
+  updateZoomLabel() {
+    if (this.zoom.kind === "fit") {
+      const slot = this.pages[0];
+      const percent = slot ? Math.round(this.getScale(slot) * 100) : null;
+      this.zoomLabel.setText(percent ? `${percent}%` : t("embedFitWidth"));
+      this.rootEl.setAttr("data-zoom", "fit");
+    } else {
+      this.zoomLabel.setText(`${Math.round(this.zoom.scale * 100)}%`);
+      this.rootEl.setAttr("data-zoom", this.zoom.scale);
+    }
+  }
+  setCollapsed(collapsed) {
+    this.collapsed = collapsed;
+    if (collapsed) this.rootEl.addClass("is-collapsed");
+    else this.rootEl.removeClass("is-collapsed");
+    this.bodyEl.style.display = collapsed ? "none" : "";
+    this.toggleButton.setText(collapsed ? "\u25B8" : "\u25BE");
+    const label = collapsed ? t("embedExpand") : t("embedCollapse");
+    this.toggleButton.setAttr("aria-label", label);
+    this.toggleButton.setAttr("title", label);
+    this.toggleButton.setAttr("aria-expanded", String(!collapsed));
+    if (!collapsed && this.started && !this.pdf && !this.rootEl.classList.contains("is-error")) {
+      void this.loadPreview(false);
+    }
+  }
+  showError(error) {
+    this.releaseDocument();
+    this.rootEl.removeClass("is-loading");
+    this.rootEl.addClass("is-error");
+    this.statusEl.style.display = "";
+    this.statusEl.empty();
+    this.statusEl.createDiv({ cls: "local-office-embed-error-title", text: t("embedFailed") });
+    const message = error instanceof Error ? error.message : String(error);
+    this.statusEl.createEl("pre", { cls: "local-office-embed-error-message", text: message });
+    const hint = error == null ? void 0 : error.hint;
+    if (typeof hint === "string" && hint) {
+      this.statusEl.createDiv({ cls: "local-office-embed-error-hint", text: hint });
+    }
+    const buttons = this.statusEl.createDiv({ cls: "local-office-embed-error-buttons" });
+    this.button(buttons, t("buttonRetry"), t("buttonRetry"), () => this.reload(true)).addClass(
+      "local-office-embed-retry"
+    );
+    this.button(buttons, t("embedOpenExternal"), t("embedOpenExternal"), () => this.host.openWithDefaultApp(this.file));
+  }
+  setStatus(message, detail) {
+    this.statusEl.style.display = "";
+    this.statusEl.empty();
+    this.statusEl.createDiv({ cls: "local-office-embed-status-message", text: message });
+    if (detail) this.statusEl.createDiv({ cls: "local-office-embed-status-detail", text: detail });
+  }
+  setNavEnabled(enabled) {
+    for (const button of this.navButtons) button.disabled = !enabled;
+    this.pageInput.disabled = !enabled;
+  }
+  releaseDocument() {
+    var _a2, _b2, _c;
+    for (const slot of this.pages) this.releasePage(slot);
+    this.pages = [];
+    (_a2 = this.pageObserver) == null ? void 0 : _a2.disconnect();
+    this.pageObserver = null;
+    (_b2 = this.pagesEl) == null ? void 0 : _b2.empty();
+    (_c = this.rootEl) == null ? void 0 : _c.removeClass("is-loaded");
+    if (this.pdf) {
+      const pdf = this.pdf;
+      this.pdf = null;
+      try {
+        void Promise.resolve(pdf.destroy()).catch(() => void 0);
+      } catch (e) {
+      }
+    }
+  }
+  button(parent, text, label, onClick) {
+    const button = parent.createEl("button", { cls: "local-office-embed-button", text });
+    button.setAttr("aria-label", label);
+    button.setAttr("title", label);
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onClick(event);
+    });
+    return button;
+  }
+};
+function clampHeight(value) {
+  if (!Number.isFinite(value) || value <= 0) return 500;
+  return Math.min(MAX_EMBED_HEIGHT, Math.max(MIN_EMBED_HEIGHT, Math.round(value)));
+}
+
 // main.ts
 var VIEW_TYPE = "local-office-preview-enhanced-view";
 var PLUGIN_ID = "local-office-preview-enhanced";
@@ -748,24 +1682,35 @@ var ALL_EXTENSIONS = [
   ...WORD_EXTENSIONS,
   ...TEXT_EXTENSIONS
 ];
+function isPdfEngineSetting(value) {
+  return value === "auto" || value === "msoffice" || value === "libreoffice";
+}
 var DEFAULT_SETTINGS = {
   sofficePath: "",
   autoConvertOffice: true,
   maxExcelRows: 300,
   maxExcelColumns: 80,
-  language: "auto"
+  language: "auto",
+  pdfEngine: "auto",
+  embedHeight: 500
 };
 var FILE_READ_SLOW_MS = 2e3;
 var FILE_READ_TIMEOUT_MS = 12e4;
 var PDF_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1e3;
 var STALE_TEMP_MAX_AGE_MS = 60 * 60 * 1e3;
-var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
+var CONVERSION_TIMEOUT_MS = 12e4;
+var FAILED_CONVERSION_TTL_MS = 5 * 60 * 1e3;
+var LocalOfficePreviewPlugin = class extends import_obsidian2.Plugin {
   constructor() {
     super(...arguments);
     this.fileReadSlowMs = FILE_READ_SLOW_MS;
     this.fileReadTimeoutMs = FILE_READ_TIMEOUT_MS;
     this.conversions = /* @__PURE__ */ new Map();
     this.libreOfficeQueue = Promise.resolve();
+    // At most one PDF conversion runs at a time (Office/LibreOffice are heavy processes).
+    this.conversionLimiter = new ConcurrencyLimiter(1);
+    this.officeConverter = new MicrosoftOfficeConverter({ timeoutMs: CONVERSION_TIMEOUT_MS });
+    this.recentFailures = /* @__PURE__ */ new Map();
   }
   async onload() {
     this.settings = normalizeSettings(await this.loadData());
@@ -773,6 +1718,17 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new LocalOfficePreviewView(leaf, this));
     this.registerFileExtensions();
     this.addSettingTab(new LocalOfficePreviewSettingTab(this.app, this));
+    registerOfficeEmbeds(this, {
+      app: this.app,
+      extensions: EMBED_EXTENSIONS,
+      getEmbedHeight: () => this.settings.embedHeight,
+      convertToPdf: (file, force, onSlow, onQueued) => this.convertOfficeToPdf(file, force, onSlow, onQueued),
+      readPdf: async (pdfPath) => new Uint8Array(await fs2.promises.readFile(pdfPath)),
+      openFile: (file, newLeaf) => {
+        void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
+      },
+      openWithDefaultApp: (file) => this.openWithDefaultApp(file)
+    });
     this.addCommand({
       id: "refresh-current-preview",
       name: t("commandRefresh"),
@@ -788,11 +1744,8 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
       id: "clear-temp-cache",
       name: t("commandClearCache"),
       callback: () => {
-        const cacheDir = this.getCacheDir();
-        if (fs.existsSync(cacheDir)) {
-          fs.rmSync(cacheDir, { recursive: true, force: true });
-        }
-        new import_obsidian.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
+        this.clearPdfCache();
+        new import_obsidian2.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
       }
     });
     window.setTimeout(() => {
@@ -804,24 +1757,24 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
       const cacheDir = this.getCacheDir();
       const now = Date.now();
       const workDir = path.join(cacheDir, "work");
-      const workEntries = await fs.promises.readdir(workDir).catch(() => []);
+      const workEntries = await fs2.promises.readdir(workDir).catch(() => []);
       for (const entry of workEntries) {
         const entryPath = path.join(workDir, entry);
-        const stat = await fs.promises.stat(entryPath).catch(() => null);
+        const stat = await fs2.promises.stat(entryPath).catch(() => null);
         if (stat && now - stat.mtimeMs > STALE_TEMP_MAX_AGE_MS) {
-          await fs.promises.rm(entryPath, { recursive: true, force: true });
+          await fs2.promises.rm(entryPath, { recursive: true, force: true });
         }
       }
-      const entries = await fs.promises.readdir(cacheDir).catch(() => []);
+      const entries = await fs2.promises.readdir(cacheDir).catch(() => []);
       for (const entry of entries) {
         const entryPath = path.join(cacheDir, entry);
         const isTemp = entry.endsWith(".tmp");
         if (!isTemp && !entry.endsWith(".pdf")) continue;
-        const stat = await fs.promises.stat(entryPath).catch(() => null);
+        const stat = await fs2.promises.stat(entryPath).catch(() => null);
         if (!stat) continue;
         const maxAge = isTemp ? STALE_TEMP_MAX_AGE_MS : PDF_CACHE_MAX_AGE_MS;
         if (now - stat.mtimeMs > maxAge) {
-          await fs.promises.rm(entryPath, { force: true });
+          await fs2.promises.rm(entryPath, { force: true });
         }
       }
     } catch (error) {
@@ -830,6 +1783,40 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
   }
   async saveSettings() {
     await this.saveData(this.settings);
+  }
+  clearPdfCache() {
+    const cacheDir = this.getCacheDir();
+    if (fs2.existsSync(cacheDir)) {
+      fs2.rmSync(cacheDir, { recursive: true, force: true });
+    }
+    this.recentFailures.clear();
+  }
+  async getPdfCacheSize() {
+    const cacheDir = this.getCacheDir();
+    const entries = await fs2.promises.readdir(cacheDir).catch(() => []);
+    let total = 0;
+    for (const entry of entries) {
+      if (!entry.endsWith(".pdf")) continue;
+      const stat = await fs2.promises.stat(path.join(cacheDir, entry)).catch(() => null);
+      if (stat) total += stat.size;
+    }
+    return total;
+  }
+  /** Opens the original file in the operating system's default application (never modified by the plugin). */
+  openWithDefaultApp(file) {
+    var _a2, _b2;
+    const app = this.app;
+    try {
+      if (typeof app.openWithDefaultApp === "function") {
+        app.openWithDefaultApp(file.path);
+        return;
+      }
+      const electron = require("electron");
+      void ((_b2 = (_a2 = electron.shell) == null ? void 0 : _a2.openPath) == null ? void 0 : _b2.call(_a2, this.getFullPath(file.path)));
+    } catch (error) {
+      console.error(`[${PLUGIN_ID}] Could not open ${file.path} with the default application.`, error);
+      new import_obsidian2.Notice(getErrorMessage(error));
+    }
   }
   /** Re-renders open previews, e.g. after the display language changed. */
   refreshOpenViews() {
@@ -870,15 +1857,18 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     const vaultKey = crypto.createHash("sha1").update(this.getVaultBasePath()).digest("hex");
     return path.join(os.tmpdir(), PLUGIN_ID, vaultKey);
   }
+  /** Cache key: source path + modification time + size + selected engine. */
+  getCacheKey(sourcePath, sourceStat) {
+    return crypto.createHash("sha1").update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}:${this.settings.pdfEngine}`).digest("hex");
+  }
   getPdfCachePath(file) {
     const sourcePath = this.getFullPath(file.path);
-    const sourceStat = fs.statSync(sourcePath);
-    const cacheKey = crypto.createHash("sha1").update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}`).digest("hex");
-    return path.join(this.getCacheDir(), `${cacheKey}.pdf`);
+    const sourceStat = fs2.statSync(sourcePath);
+    return path.join(this.getCacheDir(), `${this.getCacheKey(sourcePath, sourceStat)}.pdf`);
   }
   hasPdfCache(file) {
     try {
-      return fs.existsSync(this.getPdfCachePath(file));
+      return fs2.existsSync(this.getPdfCachePath(file));
     } catch (e) {
       return false;
     }
@@ -911,41 +1901,50 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     ];
     for (const candidate of unique(candidates.filter(Boolean))) {
       if (candidate === "soffice" || candidate === "libreoffice") return candidate;
-      if (fs.existsSync(candidate)) return candidate;
+      if (fs2.existsSync(candidate)) return candidate;
     }
     return this.settings.sofficePath || "soffice";
   }
-  async convertOfficeToPdf(file, force, onSlow) {
+  async convertOfficeToPdf(file, force, onSlow, onQueued) {
     const sourcePath = this.getFullPath(file.path);
     let sourceStat;
     try {
-      sourceStat = await fs.promises.stat(sourcePath);
+      sourceStat = await fs2.promises.stat(sourcePath);
     } catch (error) {
       throw toFileAccessError(error, sourcePath);
     }
-    const cacheKey = crypto.createHash("sha1").update(`${sourcePath}:${sourceStat.mtimeMs}:${sourceStat.size}`).digest("hex");
+    const cacheKey = this.getCacheKey(sourcePath, sourceStat);
     const pdfPath = path.join(this.getCacheDir(), `${cacheKey}.pdf`);
-    if (!force && fs.existsSync(pdfPath)) {
+    if (!force && fs2.existsSync(pdfPath)) {
       return pdfPath;
     }
     const running = this.conversions.get(cacheKey);
     if (running) return running;
-    const conversion = this.runConversion(file, sourcePath, cacheKey, pdfPath, onSlow);
+    const failure = this.recentFailures.get(cacheKey);
+    if (!force && failure && Date.now() - failure.at < FAILED_CONVERSION_TTL_MS) {
+      throw failure.error;
+    }
+    const conversion = this.runConversion(file, sourcePath, cacheKey, pdfPath, onSlow, onQueued);
     this.conversions.set(cacheKey, conversion);
     try {
-      return await conversion;
+      const result = await conversion;
+      this.recentFailures.delete(cacheKey);
+      return result;
+    } catch (error) {
+      this.recentFailures.set(cacheKey, { error, at: Date.now() });
+      throw error;
     } finally {
       this.conversions.delete(cacheKey);
     }
   }
-  async runConversion(file, sourcePath, cacheKey, pdfPath, onSlow) {
+  async runConversion(file, sourcePath, cacheKey, pdfPath, onSlow, onQueued) {
     const extension = path.extname(sourcePath).toLowerCase();
     const cacheDir = this.getCacheDir();
     const workDir = path.join(cacheDir, "work", cacheKey);
     const tempPdf = `${pdfPath}.${process.pid}.tmp`;
-    await fs.promises.mkdir(workDir, { recursive: true });
+    await fs2.promises.mkdir(workDir, { recursive: true });
     try {
-      const data = await this.readWithTimeout(file, () => fs.promises.readFile(sourcePath), onSlow);
+      const data = await this.readWithTimeout(file, () => fs2.promises.readFile(sourcePath), onSlow);
       if (data.byteLength === 0) {
         throw new FileAccessError(
           t("errorEmptyFile"),
@@ -953,47 +1952,69 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
         );
       }
       const tempInput = path.join(workDir, `input${extension}`);
-      await fs.promises.writeFile(tempInput, data);
-      const errors = [];
-      try {
-        await this.convertWithLibreOffice(tempInput, workDir);
-        const convertedPdf = path.join(workDir, "input.pdf");
-        if (!fs.existsSync(convertedPdf) || fs.statSync(convertedPdf).size === 0) {
-          throw new Error("LibreOffice finished without producing a PDF.");
-        }
-        await fs.promises.copyFile(convertedPdf, tempPdf);
-        await fs.promises.rename(tempPdf, pdfPath);
-        return pdfPath;
-      } catch (error) {
-        console.warn(`[${PLUGIN_ID}] LibreOffice conversion failed for ${file.path}.`, error);
-        errors.push(`LibreOffice: ${getErrorMessage(error)}`);
-      }
-      if (process.platform === "win32") {
-        try {
-          await this.convertWithDesktopOffice(tempInput, tempPdf);
-          if (!fs.existsSync(tempPdf)) {
-            throw new Error("Desktop Office finished without producing a PDF.");
-          }
-          await fs.promises.rename(tempPdf, pdfPath);
-          return pdfPath;
-        } catch (error) {
-          console.warn(`[${PLUGIN_ID}] Desktop Office/WPS conversion failed for ${file.path}.`, error);
-          errors.push(`Desktop Office/WPS: ${getErrorMessage(error)}`);
-        }
-      }
-      throw new Error(
-        [
-          t("pdfFailed"),
-          t("pdfFailedHint"),
-          ...errors
-        ].join("\n")
+      await fs2.promises.writeFile(tempInput, data);
+      return await this.conversionLimiter.run(
+        () => this.convertWithEngines(file, sourcePath, tempInput, workDir, tempPdf, pdfPath),
+        onQueued
       );
     } finally {
-      await fs.promises.rm(workDir, { recursive: true, force: true }).catch((error) => {
+      await fs2.promises.rm(workDir, { recursive: true, force: true }).catch((error) => {
         console.warn(`[${PLUGIN_ID}] Could not remove temporary directory ${workDir}.`, error);
       });
-      await fs.promises.rm(tempPdf, { force: true }).catch(() => void 0);
+      await fs2.promises.rm(tempPdf, { force: true }).catch(() => void 0);
     }
+  }
+  /** Engines to try, in order, for the current setting and platform. */
+  async getConversionPlan(kind) {
+    const preference = this.settings.pdfEngine;
+    if (preference === "libreoffice") return ["libreoffice"];
+    if (preference === "msoffice") return ["msoffice"];
+    if (process.platform !== "win32") return ["libreoffice"];
+    if (kind && await this.officeConverter.isAvailable(kind)) return ["msoffice", "libreoffice"];
+    return ["libreoffice", "legacy-com"];
+  }
+  async convertWithEngines(file, sourcePath, tempInput, workDir, tempPdf, pdfPath) {
+    const kind = getOfficeAppKind(path.extname(sourcePath));
+    const plan = await this.getConversionPlan(kind);
+    const errors = [];
+    let unavailable = 0;
+    let protectedView = false;
+    for (const engine of plan) {
+      try {
+        if (engine === "msoffice") {
+          if (!kind) throw new OfficeConversionError("unavailable", "Unsupported file type for Microsoft Office.");
+          if (await hasInternetZoneMark(sourcePath)) {
+            throw new OfficeConversionError("protected-view", t("officeProtectedView"), kind);
+          }
+          const officePdf = path.join(workDir, "office-output.pdf");
+          await this.officeConverter.convert(tempInput, officePdf, kind);
+          await fs2.promises.copyFile(officePdf, tempPdf);
+        } else if (engine === "libreoffice") {
+          await this.convertWithLibreOffice(tempInput, workDir);
+          const convertedPdf = path.join(workDir, "input.pdf");
+          if (!fs2.existsSync(convertedPdf) || fs2.statSync(convertedPdf).size === 0) {
+            throw new Error("LibreOffice finished without producing a PDF.");
+          }
+          await fs2.promises.copyFile(convertedPdf, tempPdf);
+        } else {
+          await this.convertWithDesktopOffice(tempInput, tempPdf);
+          if (!fs2.existsSync(tempPdf)) {
+            throw new Error("Desktop Office finished without producing a PDF.");
+          }
+        }
+        await fs2.promises.rename(tempPdf, pdfPath);
+        console.info(`[${PLUGIN_ID}] Converted ${file.path} to PDF with ${engine}.`);
+        return pdfPath;
+      } catch (error) {
+        console.warn(`[${PLUGIN_ID}] ${engine} conversion failed for ${file.path}.`, error);
+        errors.push(describeEngineError(engine, error));
+        if (isEngineUnavailable(engine, error)) unavailable += 1;
+        if (error instanceof OfficeConversionError && error.code === "protected-view") protectedView = true;
+      }
+    }
+    const summary = unavailable === plan.length && !protectedView ? noEngineMessage(this.settings.pdfEngine) : `${t("pdfFailed")}
+${t("pdfFailedHint")}`;
+    throw new Error([summary, ...errors].join("\n"));
   }
   getLibreOfficeProfileDir() {
     return path.join(os.tmpdir(), PLUGIN_ID, "libreoffice-profile");
@@ -1006,8 +2027,8 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
   async prepareLibreOfficeProfile() {
     const profileDir = this.getLibreOfficeProfileDir();
     const userDir = path.join(profileDir, "user");
-    await fs.promises.mkdir(userDir, { recursive: true });
-    await fs.promises.writeFile(
+    await fs2.promises.mkdir(userDir, { recursive: true });
+    await fs2.promises.writeFile(
       path.join(userDir, "registrymodifications.xcu"),
       LIBREOFFICE_SAFE_REGISTRY,
       "utf8"
@@ -1049,7 +2070,7 @@ var LocalOfficePreviewPlugin = class extends import_obsidian.Plugin {
     ]);
   }
 };
-var LocalOfficePreviewView = class extends import_obsidian.FileView {
+var LocalOfficePreviewView = class extends import_obsidian2.FileView {
   constructor(leaf, plugin) {
     super(leaf);
     this.file = null;
@@ -1199,15 +2220,15 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     try {
       const text = await this.extractCopyText(file);
       if (!text.trim()) {
-        new import_obsidian.Notice(t("noticeNoCopyableText"));
+        new import_obsidian2.Notice(t("noticeNoCopyableText"));
         return;
       }
       await navigator.clipboard.writeText(text);
-      new import_obsidian.Notice(t("noticeCopied"));
+      new import_obsidian2.Notice(t("noticeCopied"));
       status.setText(t("statusCopied", { path: file.path }));
     } catch (error) {
       const message = getErrorMessage(error);
-      new import_obsidian.Notice(message);
+      new import_obsidian2.Notice(message);
       status.setText(t("statusCopyFailed", { message }));
     } finally {
       button.textContent = originalText;
@@ -1401,7 +2422,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
   }
   createPdfObjectUrl(pdfPath) {
     this.revokePdfObjectUrl();
-    const bytes = fs.readFileSync(pdfPath);
+    const bytes = fs2.readFileSync(pdfPath);
     const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     const blob = new Blob([arrayBuffer], { type: "application/pdf" });
     this.pdfObjectUrl = URL.createObjectURL(blob);
@@ -1440,7 +2461,7 @@ var LocalOfficePreviewView = class extends import_obsidian.FileView {
     }
   }
 };
-var LocalOfficePreviewSettingTab = class extends import_obsidian.PluginSettingTab {
+var LocalOfficePreviewSettingTab = class extends import_obsidian2.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -1448,7 +2469,7 @@ var LocalOfficePreviewSettingTab = class extends import_obsidian.PluginSettingTa
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new import_obsidian.Setting(containerEl).setName(t("settingLanguage")).setDesc(t("settingLanguageDesc")).addDropdown(
+    new import_obsidian2.Setting(containerEl).setName(t("settingLanguage")).setDesc(t("settingLanguageDesc")).addDropdown(
       (dropdown) => dropdown.addOption("auto", t("languageAuto")).addOption("en", "English").addOption("ja", "\u65E5\u672C\u8A9E").setValue(this.plugin.settings.language).onChange(async (value) => {
         this.plugin.settings.language = isLanguageSetting(value) ? value : DEFAULT_SETTINGS.language;
         setLanguage(this.plugin.settings.language);
@@ -1457,39 +2478,84 @@ var LocalOfficePreviewSettingTab = class extends import_obsidian.PluginSettingTa
         this.plugin.refreshOpenViews();
       })
     );
-    new import_obsidian.Setting(containerEl).setName(t("settingSofficePath")).setDesc(t("settingSofficePathDesc")).addText(
+    const engineSetting = new import_obsidian2.Setting(containerEl).setName(t("settingPdfEngine")).setDesc(t("settingPdfEngineDesc")).addDropdown(
+      (dropdown) => dropdown.addOption("auto", t("engineAuto")).addOption("msoffice", t("engineMsOffice")).addOption("libreoffice", t("engineLibreOffice")).setValue(this.plugin.settings.pdfEngine).onChange(async (value) => {
+        this.plugin.settings.pdfEngine = isPdfEngineSetting(value) ? value : DEFAULT_SETTINGS.pdfEngine;
+        await this.plugin.saveSettings();
+        this.plugin.refreshOpenViews();
+      })
+    );
+    const detectionEl = engineSetting.descEl.createDiv({ cls: "local-office-preview-engine-status" });
+    void this.renderEngineStatus(detectionEl);
+    new import_obsidian2.Setting(containerEl).setName(t("settingSofficePath")).setDesc(t("settingSofficePathDesc")).addText(
       (text) => text.setPlaceholder("C:\\Program Files\\LibreOffice\\program\\soffice.exe").setValue(this.plugin.settings.sofficePath).onChange(async (value) => {
         this.plugin.settings.sofficePath = value.trim();
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian.Setting(containerEl).setName(t("settingRowLimit")).setDesc(t("settingRowLimitDesc")).addText(
+    new import_obsidian2.Setting(containerEl).setName(t("settingRowLimit")).setDesc(t("settingRowLimitDesc")).addText(
       (text) => text.setPlaceholder("300").setValue(String(this.plugin.settings.maxExcelRows)).onChange(async (value) => {
         this.plugin.settings.maxExcelRows = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelRows);
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian.Setting(containerEl).setName(t("settingColumnLimit")).setDesc(t("settingColumnLimitDesc")).addText(
+    new import_obsidian2.Setting(containerEl).setName(t("settingColumnLimit")).setDesc(t("settingColumnLimitDesc")).addText(
       (text) => text.setPlaceholder("80").setValue(String(this.plugin.settings.maxExcelColumns)).onChange(async (value) => {
         this.plugin.settings.maxExcelColumns = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelColumns);
         await this.plugin.saveSettings();
       })
     );
+    new import_obsidian2.Setting(containerEl).setName(t("settingEmbedHeight")).setDesc(t("settingEmbedHeightDesc")).addText(
+      (text) => text.setPlaceholder(String(DEFAULT_SETTINGS.embedHeight)).setValue(String(this.plugin.settings.embedHeight)).onChange(async (value) => {
+        this.plugin.settings.embedHeight = parsePositiveInteger(value, DEFAULT_SETTINGS.embedHeight);
+        await this.plugin.saveSettings();
+      })
+    );
+    const cacheSetting = new import_obsidian2.Setting(containerEl).setName(t("settingCache")).setDesc(t("settingCacheDesc", { path: this.plugin.getCacheDir() })).addButton(
+      (button) => button.setButtonText(t("settingCacheClear")).onClick(() => {
+        this.plugin.clearPdfCache();
+        new import_obsidian2.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
+        void updateCacheSize();
+      })
+    );
+    const cacheSizeEl = cacheSetting.descEl.createDiv({ cls: "local-office-preview-cache-size" });
+    const updateCacheSize = async () => {
+      const size = await this.plugin.getPdfCacheSize();
+      cacheSizeEl.setText(t("settingCacheSize", { size: formatBytes(size) }));
+    };
+    void updateCacheSize();
     containerEl.createEl("p", {
       text: t("settingsFooter")
     });
   }
+  async renderEngineStatus(el) {
+    const converter = this.plugin.officeConverter;
+    if (!converter.isSupportedPlatform()) {
+      el.setText(t("engineStatusNotWindows"));
+      return;
+    }
+    el.setText(t("engineStatusChecking"));
+    const kinds = ["excel", "word", "powerpoint"];
+    const results = await Promise.all(kinds.map((kind) => converter.isAvailable(kind).catch(() => false)));
+    el.setText(
+      t("engineStatus", {
+        apps: kinds.map((kind, index) => `${getOfficeAppLabel(kind)}: ${results[index] ? t("engineDetected") : t("engineNotDetected")}`).join(" / ")
+      })
+    );
+  }
 };
 function execFilePromise(command, args) {
   return new Promise((resolve, reject) => {
-    childProcess.execFile(
+    childProcess2.execFile(
       command,
       args,
       { windowsHide: true, timeout: 12e4 },
       (error, stdout, stderr) => {
         if (error) {
           const detail = [error.message, stdout, stderr].filter(Boolean).join("\n");
-          reject(new Error(detail));
+          const failure = new Error(detail);
+          failure.code = error.code;
+          reject(failure);
           return;
         }
         resolve();
@@ -1595,6 +2661,49 @@ function toPowerShellString(value) {
 }
 function getErrorMessage(error) {
   return error instanceof Error ? error.message : String(error);
+}
+function isEngineUnavailable(engine, error) {
+  if (engine === "msoffice") {
+    return error instanceof OfficeConversionError && (error.code === "unavailable" || error.code === "platform");
+  }
+  if (engine === "libreoffice") {
+    return isRecord(error) && error.code === "ENOENT";
+  }
+  return /No supported Office\/WPS COM application/.test(getErrorMessage(error));
+}
+function describeEngineError(engine, error) {
+  if (engine === "msoffice") {
+    if (error instanceof OfficeConversionError) {
+      const app = error.app ? getOfficeAppLabel(error.app) : "Office";
+      switch (error.code) {
+        case "platform":
+          return `Microsoft Office: ${t("officeOnlyWindows")}`;
+        case "unavailable":
+          return `Microsoft Office: ${t("officeNotInstalled", { app })}`;
+        case "protected-view":
+          return `Microsoft Office: ${t("officeProtectedView")}`;
+        case "timeout":
+          return `Microsoft Office: ${t("officeTimeout", { app, seconds: Math.round(CONVERSION_TIMEOUT_MS / 1e3) })} (${error.message})`;
+        default:
+          return `Microsoft Office: ${error.message}`;
+      }
+    }
+    return `Microsoft Office: ${getErrorMessage(error)}`;
+  }
+  if (engine === "libreoffice") {
+    if (isRecord(error) && error.code === "ENOENT") return `LibreOffice: ${t("libreOfficeNotFound")}`;
+    return `LibreOffice: ${getErrorMessage(error)}`;
+  }
+  return `Desktop Office/WPS: ${getErrorMessage(error)}`;
+}
+function noEngineMessage(preference) {
+  if (preference === "msoffice" && process.platform !== "win32") return t("officeOnlyWindowsChooseOther");
+  return process.platform === "win32" ? t("noEngineWindows") : t("noEngineOther");
+}
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 var FileAccessError = class extends Error {
   constructor(message, hint, code = "") {
@@ -2097,7 +3206,9 @@ function normalizeSettings(value) {
     autoConvertOffice: typeof source.autoConvertOffice === "boolean" ? source.autoConvertOffice : DEFAULT_SETTINGS.autoConvertOffice,
     maxExcelRows: parsePositiveIntegerValue(source.maxExcelRows, DEFAULT_SETTINGS.maxExcelRows),
     maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns),
-    language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language
+    language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language,
+    pdfEngine: isPdfEngineSetting(source.pdfEngine) ? source.pdfEngine : DEFAULT_SETTINGS.pdfEngine,
+    embedHeight: parsePositiveIntegerValue(source.embedHeight, DEFAULT_SETTINGS.embedHeight)
   };
 }
 function isRecord(value) {
