@@ -146,7 +146,7 @@ export async function runOfficeEmbedTests(ctx) {
       const book = new obsidian.TFile("embed/book.xlsx");
       let queued = 0;
       const [a, b, c, d] = await Promise.all([
-        plugin.convertOfficeToPdf(slides, false),
+        plugin.convertOfficeToPdf(slides, false, undefined, () => (queued += 1)),
         plugin.convertOfficeToPdf(slides, false),
         plugin.convertOfficeToPdf(slides, false),
         plugin.convertOfficeToPdf(book, false, undefined, () => (queued += 1))
@@ -155,7 +155,7 @@ export async function runOfficeEmbedTests(ctx) {
       assert(d !== a, "different file, different PDF");
       assert(conversions === 2, `2 conversions for 4 requests (${conversions})`);
       assert(max === 1, `conversions ran one at a time (max ${max})`);
-      assert(queued === 1, "the second file waited for a slot");
+      assert(queued === 1, `whichever file came second waited for a slot (${queued})`);
       await plugin.convertOfficeToPdf(slides, false);
       assert(conversions === 2, "cached PDF reused");
       assert(!a.startsWith(vault), "cache is outside the vault");
@@ -507,6 +507,10 @@ function New-LopeComObject([string]$progId) { Log "NEW $progId"; return $global:
       const { component, containerEl, el } = createEmbed(app, "embed/slides.pptx", { alt: "320" });
       assert(containerEl.classList.contains("interactive-child"), "interactive in live preview");
       assert(el.querySelector(".local-office-embed-title").textContent === "slides.pptx", "file name");
+      assert(el.getAttribute("data-app") === "powerpoint" && el.querySelector(".local-office-embed-badge").textContent === "PowerPoint", "PowerPoint badge");
+      for (const [ext, appType] of [["xlsx", "excel"], ["XLSM", "excel"], ["xls", "excel"], ["docx", "word"], ["doc", "word"], ["ppt", "powerpoint"], ["ppsx", "powerpoint"]]) {
+        assert(embed.getEmbedAppType(ext) === appType, `${ext} -> ${appType}`);
+      }
       assert(el.querySelector(".local-office-embed-body").style.height === "320px", "height from |320");
       await sleep(100);
       assert(requested.length === 0, "not converted before it is visible");
@@ -723,6 +727,8 @@ function New-LopeComObject([string]$progId) { Log "NEW $progId"; return $global:
         const bodyHeight = root.querySelector(".local-office-embed-body").getBoundingClientRect().height;
         const pageScrollY = window.scrollY;
         const pageCount = root.querySelectorAll(".local-office-embed-page").length;
+        const accent = getComputedStyle(root).borderLeftColor;
+        const badgeColor = getComputedStyle(root.querySelector(".local-office-embed-badge")).backgroundColor;
         btn("Previous page").click();
         await sleep(400);
         window.__lopeComponent = component;
@@ -730,6 +736,8 @@ function New-LopeComObject([string]$progId) { Log "NEW $progId"; return $global:
           before,
           conversions: conversions.length,
           pages: pageCount,
+          accent,
+          badgeColor,
           renderedInitially,
           ink,
           afterNext,
@@ -754,6 +762,7 @@ function New-LopeComObject([string]$progId) { Log "NEW $progId"; return $global:
     });
     assert(!result.error, result.error);
     assert(result.before === 0, "not converted while off-screen");
+    assert(result.accent === "rgb(196, 62, 28)" && result.badgeColor === "rgb(196, 62, 28)", `PowerPoint colour ${result.accent} / ${result.badgeColor}`);
     assert(result.conversions === 1, `converted once (${result.conversions})`);
     assert(result.ink > 100, `page 1 actually drawn (${result.ink} dark pixels)`);
     assert(result.renderedInitially.length < result.pages, `only visible pages rendered: ${result.renderedInitially} of ${result.pages}`);
