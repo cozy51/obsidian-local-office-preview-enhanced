@@ -280,3 +280,10 @@
   margin-top: 4px;
   color: var(--text-accent);
 }
+
+/* "Open" buttons added to Obsidian's PDF embeds */
+.local-office-pdf-embed-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}

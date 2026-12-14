@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+- ノートに埋め込んだ PDF（`![[ファイル名.pdf]]`、Obsidian 標準の PDF 埋め込み）のツールバーに「Obsidian で開く」（Ctrl/Cmd+クリックで新しいタブ）と「既定のアプリで開く」ボタンを追加（「…」ボタンの左）。設定「PDF の埋め込みに開くボタンを表示」（既定オン）でオフにできる。Obsidian の PDF 埋め込み自体は置き換えず、ボタンを追加するだけ（`pdf-embed-actions.ts`）。
+
+### Changed
+- 「既定のアプリで開く」で Obsidian の確認ダイアログ（Open file in another app?）を出さずにすぐ開くようにした（Electron の `shell.openPath` を直接使用）。開いた先のアプリ（Excel など）の保護ビューやマクロ設定はそのまま適用される。使えない環境では従来どおり Obsidian の方法で開く。
+
 ## 1.2.1
 
 ### Changed

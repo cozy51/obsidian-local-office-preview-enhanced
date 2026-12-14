@@ -46,6 +46,10 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.HTMLElement = dom.window.HTMLElement;
+globalThis.MutationObserver = dom.window.MutationObserver;
+// Stands in for Electron's shell in tests (records what would be opened).
+const shellCalls = [];
+globalThis.__lopeElectronShell = { openPath: async (target) => { shellCalls.push(target); return ""; } };
 const clipboard = { text: "" };
 Object.defineProperty(globalThis.navigator, "clipboard", {
   value: { writeText: async (text) => { clipboard.text = text; } },
@@ -753,7 +757,7 @@ await test("回帰: .xlsx の PDF Preview ボタン", async () => {
 }, { skip: !hasSoffice });
 
 await runOfficeEmbedTests({
-  test, assert, waitFor, sleep, require, dom, obsidian, LOPE, app, plugin, loadPlugin, work, vault, here, hasSoffice, logs, withChromium
+  test, assert, waitFor, sleep, require, dom, obsidian, LOPE, app, plugin, loadPlugin, work, vault, here, hasSoffice, logs, withChromium, shellCalls
 });
 
 // --- Settings, commands, lifecycle -----------------------------------------------------
@@ -768,6 +772,7 @@ await test("設定: 既存3項目の表示と保存", async () => {
     "Excel fast preview row limit",
     "Excel fast preview column limit",
     "Inline preview height",
+    "Open buttons on PDF embeds",
     "PDF cache"
   ]), `settings: ${names}`);
   const inputs = tab.containerEl.querySelectorAll("input");
@@ -824,6 +829,7 @@ await test("ライフサイクル: 無効化で登録解除、再有効化・再
   assert(!app.viewRegistry.isExtensionRegistered("xlsm"), "xlsm unregistered after disable");
   assert(!app.viewRegistry.viewByType[VIEW_TYPE], "view unregistered");
   assert(!app.embedRegistry.isExtensionRegistered("xlsx"), "inline preview unregistered");
+  assert(!document.querySelector(".local-office-pdf-embed-actions"), "PDF embed buttons removed");
   const reloaded = await loadPlugin(app, saved); // enable again
   assert(app.viewRegistry.getTypeByExtension("xlsm") === VIEW_TYPE, "xlsm registered after enable");
   assert(app.embedRegistry.isExtensionRegistered("xlsm"), "inline preview registered after enable");
@@ -879,6 +885,7 @@ await test("日本語表示: 設定で「日本語」を選ぶと設定画面と
     "Excel 高速プレビューの最大行数",
     "Excel 高速プレビューの最大列数",
     "埋め込みプレビューの高さ",
+    "PDF の埋め込みに開くボタンを表示",
     "PDF キャッシュ"
   ]), `settings: ${names}`);
   assert(tab.containerEl.textContent.includes("このプラグインは閲覧専用で"), "footer in Japanese");

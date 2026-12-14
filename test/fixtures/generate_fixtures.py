@@ -140,6 +140,8 @@ def main():
         slide.placeholders[1].text = f"ページ {number}"
     prs.save(path(vault, "embed", "slides.pptx"))
     basic_workbook(path(vault, "embed", "book.xlsx"), sheets=1)
+    with open(path(vault, "embed", "マニュアル 1.pdf"), "wb") as fh:
+        fh.write(b"%PDF-1.4\n%%EOF\n")
     with open(path(vault, "embed", "Embeds.md"), "w", encoding="utf-8") as fh:
         fh.write("![[slides.pptx]]\n![[book.xlsx|300]]\n")
 

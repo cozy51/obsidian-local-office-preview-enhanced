@@ -48,6 +48,17 @@ export class EmbedRegistry {
   }
 }
 
+export function setIcon(el, icon) {
+  el.setAttribute("data-icon", icon);
+  el.textContent = "";
+  el.appendChild(el.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg"));
+}
+
+export function parseLinktext(linktext) {
+  const index = linktext.indexOf("#");
+  return index < 0 ? { path: linktext, subpath: "" } : { path: linktext.slice(0, index), subpath: linktext.slice(index) };
+}
+
 export class Notice {
   constructor(message) {
     notices.push(String(message));
@@ -153,10 +164,29 @@ export class App {
         return fs.existsSync(path.join(basePath, vaultPath)) ? new TFile(vaultPath) : null;
       }
     };
+    // Minimal link resolution: exact vault path, then path relative to the source note.
+    this.metadataCache = {
+      resolveCalls: [],
+      getFirstLinkpathDest(linkpath, sourcePath) {
+        this.resolveCalls.push({ linkpath, sourcePath });
+        const dir = sourcePath.includes("/") ? sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1) : "";
+        for (const candidate of [linkpath, dir + linkpath]) {
+          if (fs.existsSync(path.join(basePath, candidate))) return new TFile(candidate);
+        }
+        return null;
+      }
+    };
     // Views opened by the tests register themselves here (see openFile in run-tests.mjs).
     this.openLeaves = [];
     this.workspace = {
       getActiveViewOfType: () => null,
+      activeFile: null,
+      getActiveFile() {
+        return this.activeFile;
+      },
+      iterateAllLeaves: (callback) => {
+        for (const leaf of app.openLeaves) callback(leaf);
+      },
       getLeaf: (newLeaf) => ({
         openFile: async (file) => {
           app.openedFiles.push({ path: file.path, newLeaf });
@@ -336,6 +366,25 @@ export class Setting {
       },
       onClick(handler) {
         button.addEventListener("click", () => handler());
+        return component;
+      }
+    };
+    cb(component);
+    return this;
+  }
+
+  addToggle(cb) {
+    const input = this.settingEl.createEl("input");
+    input.type = "checkbox";
+    input.className = "checkbox-toggle";
+    const component = {
+      toggleEl: input,
+      setValue(value) {
+        input.checked = Boolean(value);
+        return component;
+      },
+      onChange(handler) {
+        input.addEventListener("change", () => handler(input.checked));
         return component;
       }
     };

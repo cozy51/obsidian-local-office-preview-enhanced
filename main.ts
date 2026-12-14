@@ -26,6 +26,7 @@ import {
   OfficeConversionError
 } from "./office-com";
 import { EMBED_EXTENSIONS, registerOfficeEmbeds } from "./embed";
+import { PdfEmbedActions, registerPdfEmbedActions } from "./pdf-embed-actions";
 
 // View type and plugin id differ from the original "Local Office Preview" so both
 // plugins can be installed side by side without a view-type collision.
@@ -57,6 +58,7 @@ interface LocalOfficePreviewSettings {
   language: LanguageSetting;
   pdfEngine: PdfEngineSetting;
   embedHeight: number;
+  pdfEmbedButtons: boolean;
 }
 
 type PdfEngineSetting = "auto" | "msoffice" | "libreoffice";
@@ -73,7 +75,8 @@ const DEFAULT_SETTINGS: LocalOfficePreviewSettings = {
   maxExcelColumns: 80,
   language: "auto",
   pdfEngine: "auto",
-  embedHeight: 500
+  embedHeight: 500,
+  pdfEmbedButtons: true
 };
 
 // When reading a file takes longer than this, the view explains that the OS may be
@@ -98,6 +101,7 @@ export default class LocalOfficePreviewPlugin extends Plugin {
   private libreOfficeQueue: Promise<unknown> = Promise.resolve();
   // At most one PDF conversion runs at a time (Office/LibreOffice are heavy processes).
   conversionLimiter = new ConcurrencyLimiter(1);
+  pdfEmbedActions: PdfEmbedActions | null = null;
   officeConverter = new MicrosoftOfficeConverter({ timeoutMs: CONVERSION_TIMEOUT_MS });
   private recentFailures = new Map<string, { error: unknown; at: number }>();
 
@@ -115,6 +119,15 @@ export default class LocalOfficePreviewPlugin extends Plugin {
       getEmbedHeight: () => this.settings.embedHeight,
       convertToPdf: (file, force, onSlow, onQueued) => this.convertOfficeToPdf(file, force, onSlow, onQueued),
       readPdf: async (pdfPath) => new Uint8Array(await fs.promises.readFile(pdfPath)),
+      openFile: (file, newLeaf) => {
+        void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
+      },
+      openWithDefaultApp: (file) => this.openWithDefaultApp(file)
+    });
+    // "Open" buttons on Obsidian's own PDF embeds (![[file.pdf]]).
+    this.pdfEmbedActions = registerPdfEmbedActions(this, {
+      app: this.app,
+      isEnabled: () => this.settings.pdfEmbedButtons,
       openFile: (file, newLeaf) => {
         void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
       },
@@ -206,20 +219,37 @@ export default class LocalOfficePreviewPlugin extends Plugin {
     return total;
   }
 
-  /** Opens the original file in the operating system's default application (never modified by the plugin). */
-  openWithDefaultApp(file: TFile) {
-    const app = this.app as unknown as { openWithDefaultApp?: (path: string) => void };
+  /**
+   * Opens the original file in the operating system's default application (never modified by
+   * the plugin). Uses Electron's shell.openPath directly so it opens immediately, without
+   * Obsidian's "Open file in another app?" confirmation; the external application (e.g. Excel)
+   * still applies its own security such as Protected View and macro settings. Falls back to
+   * Obsidian's openWithDefaultApp when Electron is not available.
+   */
+  async openWithDefaultApp(file: TFile): Promise<void> {
+    const fullPath = this.getFullPath(file.path);
+    const shell = getElectronShell();
+    if (shell) {
+      try {
+        const failure = await shell.openPath(fullPath);
+        if (!failure) return;
+        console.error(`[${PLUGIN_ID}] Could not open ${file.path} with the default application: ${failure}`);
+        new Notice(t("noticeOpenFailed", { message: failure }));
+        return;
+      } catch (error) {
+        console.warn(`[${PLUGIN_ID}] shell.openPath failed for ${file.path}; falling back to Obsidian.`, error);
+      }
+    }
     try {
+      const app = this.app as unknown as { openWithDefaultApp?: (path: string) => void };
       if (typeof app.openWithDefaultApp === "function") {
         app.openWithDefaultApp(file.path);
         return;
       }
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const electron = require("electron") as { shell?: { openPath?: (path: string) => Promise<string> } };
-      void electron.shell?.openPath?.(this.getFullPath(file.path));
+      throw new Error("No way to open files with the default application is available.");
     } catch (error) {
       console.error(`[${PLUGIN_ID}] Could not open ${file.path} with the default application.`, error);
-      new Notice(getErrorMessage(error));
+      new Notice(t("noticeOpenFailed", { message: getErrorMessage(error) }));
     }
   }
 
@@ -1097,6 +1127,17 @@ class LocalOfficePreviewSettingTab extends PluginSettingTab {
           })
       );
 
+    new Setting(containerEl)
+      .setName(t("settingPdfEmbedButtons"))
+      .setDesc(t("settingPdfEmbedButtonsDesc"))
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.pdfEmbedButtons).onChange(async (value) => {
+          this.plugin.settings.pdfEmbedButtons = value;
+          await this.plugin.saveSettings();
+          this.plugin.pdfEmbedActions?.refresh();
+        })
+      );
+
     const cacheSetting = new Setting(containerEl)
       .setName(t("settingCache"))
       .setDesc(t("settingCacheDesc", { path: this.plugin.getCacheDir() }))
@@ -1258,6 +1299,20 @@ try {
 
 function toPowerShellString(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
+}
+
+type ElectronShell = { openPath(path: string): Promise<string> };
+
+function getElectronShell(): ElectronShell | null {
+  const override = (globalThis as { __lopeElectronShell?: ElectronShell }).__lopeElectronShell;
+  if (override) return override; // tests
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const electron = require("electron") as { shell?: Partial<ElectronShell> };
+    return typeof electron?.shell?.openPath === "function" ? (electron.shell as ElectronShell) : null;
+  } catch {
+    return null;
+  }
 }
 
 function getErrorMessage(error: unknown): string {
@@ -1954,7 +2009,8 @@ function normalizeSettings(value: unknown): LocalOfficePreviewSettings {
     maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns),
     language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language,
     pdfEngine: isPdfEngineSetting(source.pdfEngine) ? source.pdfEngine : DEFAULT_SETTINGS.pdfEngine,
-    embedHeight: parsePositiveIntegerValue(source.embedHeight, DEFAULT_SETTINGS.embedHeight)
+    embedHeight: parsePositiveIntegerValue(source.embedHeight, DEFAULT_SETTINGS.embedHeight),
+    pdfEmbedButtons: typeof source.pdfEmbedButtons === "boolean" ? source.pdfEmbedButtons : DEFAULT_SETTINGS.pdfEmbedButtons
   };
 }
 

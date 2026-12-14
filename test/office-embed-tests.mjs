@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 export async function runOfficeEmbedTests(ctx) {
-  const { test, assert, waitFor, sleep, require, dom, obsidian, LOPE, app, plugin, loadPlugin, work, vault, here, hasSoffice, logs } = ctx;
+  const { test, assert, waitFor, sleep, require, dom, obsidian, LOPE, app, plugin, loadPlugin, work, vault, here, hasSoffice, logs, shellCalls } = ctx;
   const { embed, officeCom, ConcurrencyLimiter } = LOPE;
 
   const pwsh = (() => {
@@ -619,6 +619,91 @@ function New-LopeComObject([string]$progId) { Log "NEW $progId"; return $global:
       plugin.convertOfficeToPdf = original;
       plugin.settings.language = previous;
       LOPE.setLanguage(previous);
+    }
+  });
+
+  // --- "Open" buttons on Obsidian's PDF embeds and opening without confirmation ---------
+  // Same DOM as Obsidian's PDF embed: .internal-embed.pdf-embed > .pdf-toolbar > .pdf-toolbar-right
+  const createPdfEmbed = (testApp, src, notePath) => {
+    const leaf = new obsidian.WorkspaceLeaf(testApp);
+    const containerEl = document.createElement("div");
+    leaf.view = { containerEl, file: new obsidian.TFile(notePath), getViewType: () => "markdown" };
+    testApp.openLeaves.push(leaf);
+    document.body.appendChild(containerEl);
+    const embedEl = containerEl.createEl("span", { cls: "internal-embed pdf-embed is-loaded" });
+    embedEl.setAttribute("src", src);
+    const toolbar = embedEl.createDiv({ cls: "pdf-toolbar" });
+    toolbar.createDiv({ cls: "pdf-toolbar-left" });
+    const right = toolbar.createDiv({ cls: "pdf-toolbar-right" });
+    const close = () => {
+      containerEl.remove();
+      testApp.openLeaves.splice(testApp.openLeaves.indexOf(leaf), 1);
+    };
+    return { embedEl, right, close };
+  };
+
+  await test("PDF埋め込み: ツールバーの「…」の左に「Obsidianで開く」「既定のアプリで開く」ボタンを追加", async () => {
+    const { embedEl, right, close } = createPdfEmbed(app, "マニュアル 1.pdf#page=2", "embed/Embeds.md");
+    try {
+      const actions = await waitFor(() => right.querySelector(".local-office-pdf-embed-actions"), 3000, "buttons added");
+      // Obsidian adds its spacer and "more" button once the viewer is ready.
+      right.createDiv({ cls: "pdf-toolbar-spacer" });
+      const more = right.createDiv({ cls: "clickable-icon" });
+      more.setAttribute("aria-label", "More options");
+      await waitFor(() => right.children[1] === actions, 3000, "buttons placed after the spacer");
+      assert(right.lastElementChild === more, "more button stays at the right end");
+      assert(right.querySelectorAll(".local-office-pdf-embed-actions").length === 1, "added once");
+      const open = actions.querySelector(".local-office-pdf-open");
+      const external = actions.querySelector(".local-office-pdf-open-external");
+      assert(open.getAttribute("aria-label") === "Open in Obsidian (Ctrl/Cmd+click: new tab)" && open.classList.contains("clickable-icon"), "open button");
+      assert(external.getAttribute("aria-label") === "Open in default app" && external.querySelector("svg"), "icon button");
+      let bubbled = false;
+      embedEl.addEventListener("click", () => (bubbled = true));
+      open.click();
+      assert(app.openedFiles.at(-1).path === "embed/マニュアル 1.pdf" && app.openedFiles.at(-1).newLeaf === false, JSON.stringify(app.openedFiles.at(-1)));
+      assert(app.metadataCache.resolveCalls.at(-1).sourcePath === "embed/Embeds.md" && app.metadataCache.resolveCalls.at(-1).linkpath === "マニュアル 1.pdf", "resolved relative to the note, subpath removed");
+      open.dispatchEvent(new dom.window.MouseEvent("click", { ctrlKey: true, bubbles: true }));
+      assert(app.openedFiles.at(-1).newLeaf === "tab", "Ctrl+click opens a new tab");
+      shellCalls.length = 0;
+      external.click();
+      await sleep(10);
+      assert(shellCalls[0] === path.join(vault, "embed", "マニュアル 1.pdf"), `opened directly: ${shellCalls[0]}`);
+      assert(!bubbled, "clicks do not reach the editor");
+      // Turning the setting off removes the buttons; on adds them again.
+      const tab = plugin.settingTabs[0];
+      tab.display();
+      const toggle = tab.containerEl.querySelector("input.checkbox-toggle");
+      assert(toggle && toggle.checked, "enabled by default");
+      toggle.checked = false;
+      toggle.dispatchEvent(new dom.window.Event("change"));
+      await waitFor(() => !right.querySelector(".local-office-pdf-embed-actions"), 3000, "removed when disabled");
+      assert(plugin._data.pdfEmbedButtons === false, "saved");
+      toggle.checked = true;
+      toggle.dispatchEvent(new dom.window.Event("change"));
+      await waitFor(() => right.querySelector(".local-office-pdf-embed-actions"), 3000, "added again");
+    } finally {
+      close();
+    }
+  });
+
+  await test("既定のアプリで開く: Obsidianの確認ダイアログを出さずに直接開き、失敗時は通知、shellが無い場合は従来の方法", async () => {
+    const file = new obsidian.TFile("embed/book.xlsx");
+    let obsidianCalls = 0;
+    app.openWithDefaultApp = () => (obsidianCalls += 1);
+    const original = globalThis.__lopeElectronShell;
+    try {
+      shellCalls.length = 0;
+      await plugin.openWithDefaultApp(file);
+      assert(shellCalls[0] === path.join(vault, "embed", "book.xlsx") && obsidianCalls === 0, "shell.openPath used (no confirmation)");
+      globalThis.__lopeElectronShell = { openPath: async () => "No application is associated" };
+      await plugin.openWithDefaultApp(file);
+      assert(obsidian.notices.at(-1).includes("No application is associated"), obsidian.notices.at(-1));
+      globalThis.__lopeElectronShell = null;
+      await plugin.openWithDefaultApp(file); // require("electron") fails in tests
+      assert(obsidianCalls === 1, "fallback to Obsidian's openWithDefaultApp");
+    } finally {
+      globalThis.__lopeElectronShell = original;
+      delete app.openWithDefaultApp;
     }
   });
 

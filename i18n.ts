@@ -13,6 +13,7 @@ const en = {
   noticeCacheCleared: "{plugin} cache cleared.",
   noticeNoCopyableText: "No copyable text found.",
   noticeCopied: "Copied preview text.",
+  noticeOpenFailed: "Could not open the file in its default application: {message}",
 
   // Toolbar
   buttonCopyText: "Copy Text",
@@ -143,6 +144,8 @@ const en = {
   engineNotDetected: "not found",
   settingEmbedHeight: "Inline preview height",
   settingEmbedHeightDesc: "Height in pixels of embedded Office previews (![[file.xlsx]]). A single embed can override it with ![[file.xlsx|600]] or ![[file.xlsx#height=600]].",
+  settingPdfEmbedButtons: "Open buttons on PDF embeds",
+  settingPdfEmbedButtonsDesc: "Adds \"Open in Obsidian\" and \"Open in default app\" buttons to the toolbar of embedded PDFs (![[file.pdf]]), like the Office inline previews.",
   settingCache: "PDF cache",
   settingCacheDesc: "Converted PDFs are cached outside the vault: {path}",
   settingCacheClear: "Clear cache",
@@ -155,6 +158,7 @@ const ja: Record<MessageKey, string> = {
   commandRefresh: "現在のプレビューを更新",
   commandClearCache: "一時PDFキャッシュを削除",
   noticeCacheCleared: "{plugin} のキャッシュを削除しました。",
+  noticeOpenFailed: "既定のアプリでファイルを開けませんでした: {message}",
   noticeNoCopyableText: "コピーできるテキストが見つかりません。",
   noticeCopied: "プレビューのテキストをコピーしました。",
 
@@ -281,6 +285,8 @@ const ja: Record<MessageKey, string> = {
   engineNotDetected: "見つかりません",
   settingEmbedHeight: "埋め込みプレビューの高さ",
   settingEmbedHeightDesc: "ノートに埋め込んだ Office ファイル（![[file.xlsx]]）のプレビューの高さ（ピクセル）です。個別に ![[file.xlsx|600]] や ![[file.xlsx#height=600]] で変更できます。",
+  settingPdfEmbedButtons: "PDF の埋め込みに開くボタンを表示",
+  settingPdfEmbedButtonsDesc: "ノートに埋め込んだ PDF（![[file.pdf]]）のツールバーに、Office の埋め込みプレビューと同じ「Obsidian で開く」「既定のアプリで開く」ボタンを追加します。",
   settingCache: "PDF キャッシュ",
   settingCacheDesc: "変換した PDF は Vault の外にキャッシュされます: {path}",
   settingCacheClear: "キャッシュを削除",

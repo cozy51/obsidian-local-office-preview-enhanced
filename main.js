@@ -37,7 +37,7 @@ __export(main_exports, {
   default: () => LocalOfficePreviewPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian2 = require("obsidian");
+var import_obsidian3 = require("obsidian");
 
 // node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
@@ -530,6 +530,7 @@ var en = {
   noticeCacheCleared: "{plugin} cache cleared.",
   noticeNoCopyableText: "No copyable text found.",
   noticeCopied: "Copied preview text.",
+  noticeOpenFailed: "Could not open the file in its default application: {message}",
   // Toolbar
   buttonCopyText: "Copy Text",
   buttonCopying: "Copying...",
@@ -651,6 +652,8 @@ var en = {
   engineNotDetected: "not found",
   settingEmbedHeight: "Inline preview height",
   settingEmbedHeightDesc: "Height in pixels of embedded Office previews (![[file.xlsx]]). A single embed can override it with ![[file.xlsx|600]] or ![[file.xlsx#height=600]].",
+  settingPdfEmbedButtons: "Open buttons on PDF embeds",
+  settingPdfEmbedButtonsDesc: 'Adds "Open in Obsidian" and "Open in default app" buttons to the toolbar of embedded PDFs (![[file.pdf]]), like the Office inline previews.',
   settingCache: "PDF cache",
   settingCacheDesc: "Converted PDFs are cached outside the vault: {path}",
   settingCacheClear: "Clear cache",
@@ -660,6 +663,7 @@ var ja = {
   commandRefresh: "\u73FE\u5728\u306E\u30D7\u30EC\u30D3\u30E5\u30FC\u3092\u66F4\u65B0",
   commandClearCache: "\u4E00\u6642PDF\u30AD\u30E3\u30C3\u30B7\u30E5\u3092\u524A\u9664",
   noticeCacheCleared: "{plugin} \u306E\u30AD\u30E3\u30C3\u30B7\u30E5\u3092\u524A\u9664\u3057\u307E\u3057\u305F\u3002",
+  noticeOpenFailed: "\u65E2\u5B9A\u306E\u30A2\u30D7\u30EA\u3067\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F: {message}",
   noticeNoCopyableText: "\u30B3\u30D4\u30FC\u3067\u304D\u308B\u30C6\u30AD\u30B9\u30C8\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002",
   noticeCopied: "\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u30C6\u30AD\u30B9\u30C8\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F\u3002",
   buttonCopyText: "\u30C6\u30AD\u30B9\u30C8\u3092\u30B3\u30D4\u30FC",
@@ -777,6 +781,8 @@ var ja = {
   engineNotDetected: "\u898B\u3064\u304B\u308A\u307E\u305B\u3093",
   settingEmbedHeight: "\u57CB\u3081\u8FBC\u307F\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u9AD8\u3055",
   settingEmbedHeightDesc: "\u30CE\u30FC\u30C8\u306B\u57CB\u3081\u8FBC\u3093\u3060 Office \u30D5\u30A1\u30A4\u30EB\uFF08![[file.xlsx]]\uFF09\u306E\u30D7\u30EC\u30D3\u30E5\u30FC\u306E\u9AD8\u3055\uFF08\u30D4\u30AF\u30BB\u30EB\uFF09\u3067\u3059\u3002\u500B\u5225\u306B ![[file.xlsx|600]] \u3084 ![[file.xlsx#height=600]] \u3067\u5909\u66F4\u3067\u304D\u307E\u3059\u3002",
+  settingPdfEmbedButtons: "PDF \u306E\u57CB\u3081\u8FBC\u307F\u306B\u958B\u304F\u30DC\u30BF\u30F3\u3092\u8868\u793A",
+  settingPdfEmbedButtonsDesc: "\u30CE\u30FC\u30C8\u306B\u57CB\u3081\u8FBC\u3093\u3060 PDF\uFF08![[file.pdf]]\uFF09\u306E\u30C4\u30FC\u30EB\u30D0\u30FC\u306B\u3001Office \u306E\u57CB\u3081\u8FBC\u307F\u30D7\u30EC\u30D3\u30E5\u30FC\u3068\u540C\u3058\u300CObsidian \u3067\u958B\u304F\u300D\u300C\u65E2\u5B9A\u306E\u30A2\u30D7\u30EA\u3067\u958B\u304F\u300D\u30DC\u30BF\u30F3\u3092\u8FFD\u52A0\u3057\u307E\u3059\u3002",
   settingCache: "PDF \u30AD\u30E3\u30C3\u30B7\u30E5",
   settingCacheDesc: "\u5909\u63DB\u3057\u305F PDF \u306F Vault \u306E\u5916\u306B\u30AD\u30E3\u30C3\u30B7\u30E5\u3055\u308C\u307E\u3059: {path}",
   settingCacheClear: "\u30AD\u30E3\u30C3\u30B7\u30E5\u3092\u524A\u9664",
@@ -1681,6 +1687,110 @@ function clampHeight(value) {
   return Math.min(MAX_EMBED_HEIGHT, Math.max(MIN_EMBED_HEIGHT, Math.round(value)));
 }
 
+// pdf-embed-actions.ts
+var import_obsidian2 = require("obsidian");
+var PDF_ACTIONS_CLASS = "local-office-pdf-embed-actions";
+function registerPdfEmbedActions(plugin, host) {
+  const root = document.body;
+  let scheduled = null;
+  const scan = () => {
+    scheduled = null;
+    if (!host.isEnabled()) {
+      removeAll(root);
+      return;
+    }
+    root.querySelectorAll(".pdf-embed").forEach((embedEl) => decorate(host, embedEl));
+  };
+  const schedule = () => {
+    if (scheduled !== null) return;
+    scheduled = typeof requestAnimationFrame === "function" ? requestAnimationFrame(scan) : setTimeout(scan, 16);
+  };
+  const observer = new MutationObserver((mutations) => {
+    var _a2;
+    for (const mutation of mutations) {
+      for (const node of Array.from(mutation.addedNodes)) {
+        if (node.nodeType === 1 && !((_a2 = node.classList) == null ? void 0 : _a2.contains(PDF_ACTIONS_CLASS))) {
+          schedule();
+          return;
+        }
+      }
+    }
+  });
+  observer.observe(root, { childList: true, subtree: true });
+  plugin.register(() => {
+    observer.disconnect();
+    if (scheduled !== null) {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(scheduled);
+      clearTimeout(scheduled);
+    }
+    removeAll(root);
+  });
+  schedule();
+  return { refresh: schedule };
+}
+function removeAll(root) {
+  root.querySelectorAll(`.${PDF_ACTIONS_CLASS}`).forEach((el) => el.remove());
+}
+function decorate(host, embedEl) {
+  const right = embedEl.querySelector(".pdf-toolbar-right");
+  if (!right) return;
+  let actions = right.querySelector(`:scope > .${PDF_ACTIONS_CLASS}`);
+  if (!actions) {
+    actions = document.createElement("div");
+    actions.className = PDF_ACTIONS_CLASS;
+    addButton(actions, "file-symlink", t("embedOpenInObsidian"), "local-office-pdf-open", (event) => {
+      const file = resolveEmbedFile(host.app, embedEl);
+      if (file) host.openFile(file, event.ctrlKey || event.metaKey);
+    });
+    addButton(actions, "external-link", t("embedOpenExternal"), "local-office-pdf-open-external", () => {
+      const file = resolveEmbedFile(host.app, embedEl);
+      if (file) host.openWithDefaultApp(file);
+    });
+  }
+  const spacer = right.querySelector(":scope > .pdf-toolbar-spacer");
+  if (spacer) {
+    if (spacer.nextElementSibling !== actions) spacer.after(actions);
+  } else if (actions.parentElement !== right) {
+    right.appendChild(actions);
+  }
+}
+function addButton(parent, icon, label, cls, onClick) {
+  const button = document.createElement("div");
+  button.className = `clickable-icon ${cls}`;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("title", label);
+  button.setAttribute("role", "button");
+  try {
+    (0, import_obsidian2.setIcon)(button, icon);
+  } catch (e) {
+    button.textContent = icon === "external-link" ? "\u29C9" : "\u2197";
+  }
+  for (const type of ["mousedown", "pointerdown", "dblclick"]) {
+    button.addEventListener(type, (event) => event.stopPropagation());
+  }
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onClick(event);
+  });
+  parent.appendChild(button);
+}
+function resolveEmbedFile(app, embedEl) {
+  var _a2, _b2;
+  const src = embedEl.getAttribute("src");
+  if (!src) return null;
+  const linkpath = (0, import_obsidian2.parseLinktext)(src).path;
+  let sourcePath = "";
+  app.workspace.iterateAllLeaves((leaf) => {
+    var _a3;
+    const view = leaf.view;
+    if (!sourcePath && ((_a3 = view == null ? void 0 : view.containerEl) == null ? void 0 : _a3.contains(embedEl)) && view.file) sourcePath = view.file.path;
+  });
+  if (!sourcePath) sourcePath = (_b2 = (_a2 = app.workspace.getActiveFile()) == null ? void 0 : _a2.path) != null ? _b2 : "";
+  const file = app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath);
+  return file != null ? file : null;
+}
+
 // main.ts
 var VIEW_TYPE = "local-office-preview-enhanced-view";
 var PLUGIN_ID = "local-office-preview-enhanced";
@@ -1708,7 +1818,8 @@ var DEFAULT_SETTINGS = {
   maxExcelColumns: 80,
   language: "auto",
   pdfEngine: "auto",
-  embedHeight: 500
+  embedHeight: 500,
+  pdfEmbedButtons: true
 };
 var FILE_READ_SLOW_MS = 2e3;
 var FILE_READ_TIMEOUT_MS = 12e4;
@@ -1716,7 +1827,7 @@ var PDF_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1e3;
 var STALE_TEMP_MAX_AGE_MS = 60 * 60 * 1e3;
 var CONVERSION_TIMEOUT_MS = 12e4;
 var FAILED_CONVERSION_TTL_MS = 5 * 60 * 1e3;
-var LocalOfficePreviewPlugin = class extends import_obsidian2.Plugin {
+var LocalOfficePreviewPlugin = class extends import_obsidian3.Plugin {
   constructor() {
     super(...arguments);
     this.fileReadSlowMs = FILE_READ_SLOW_MS;
@@ -1725,6 +1836,7 @@ var LocalOfficePreviewPlugin = class extends import_obsidian2.Plugin {
     this.libreOfficeQueue = Promise.resolve();
     // At most one PDF conversion runs at a time (Office/LibreOffice are heavy processes).
     this.conversionLimiter = new ConcurrencyLimiter(1);
+    this.pdfEmbedActions = null;
     this.officeConverter = new MicrosoftOfficeConverter({ timeoutMs: CONVERSION_TIMEOUT_MS });
     this.recentFailures = /* @__PURE__ */ new Map();
   }
@@ -1740,6 +1852,14 @@ var LocalOfficePreviewPlugin = class extends import_obsidian2.Plugin {
       getEmbedHeight: () => this.settings.embedHeight,
       convertToPdf: (file, force, onSlow, onQueued) => this.convertOfficeToPdf(file, force, onSlow, onQueued),
       readPdf: async (pdfPath) => new Uint8Array(await fs2.promises.readFile(pdfPath)),
+      openFile: (file, newLeaf) => {
+        void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
+      },
+      openWithDefaultApp: (file) => this.openWithDefaultApp(file)
+    });
+    this.pdfEmbedActions = registerPdfEmbedActions(this, {
+      app: this.app,
+      isEnabled: () => this.settings.pdfEmbedButtons,
       openFile: (file, newLeaf) => {
         void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
       },
@@ -1761,7 +1881,7 @@ var LocalOfficePreviewPlugin = class extends import_obsidian2.Plugin {
       name: t("commandClearCache"),
       callback: () => {
         this.clearPdfCache();
-        new import_obsidian2.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
+        new import_obsidian3.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
       }
     });
     window.setTimeout(() => {
@@ -1818,20 +1938,37 @@ var LocalOfficePreviewPlugin = class extends import_obsidian2.Plugin {
     }
     return total;
   }
-  /** Opens the original file in the operating system's default application (never modified by the plugin). */
-  openWithDefaultApp(file) {
-    var _a2, _b2;
-    const app = this.app;
+  /**
+   * Opens the original file in the operating system's default application (never modified by
+   * the plugin). Uses Electron's shell.openPath directly so it opens immediately, without
+   * Obsidian's "Open file in another app?" confirmation; the external application (e.g. Excel)
+   * still applies its own security such as Protected View and macro settings. Falls back to
+   * Obsidian's openWithDefaultApp when Electron is not available.
+   */
+  async openWithDefaultApp(file) {
+    const fullPath = this.getFullPath(file.path);
+    const shell = getElectronShell();
+    if (shell) {
+      try {
+        const failure = await shell.openPath(fullPath);
+        if (!failure) return;
+        console.error(`[${PLUGIN_ID}] Could not open ${file.path} with the default application: ${failure}`);
+        new import_obsidian3.Notice(t("noticeOpenFailed", { message: failure }));
+        return;
+      } catch (error) {
+        console.warn(`[${PLUGIN_ID}] shell.openPath failed for ${file.path}; falling back to Obsidian.`, error);
+      }
+    }
     try {
+      const app = this.app;
       if (typeof app.openWithDefaultApp === "function") {
         app.openWithDefaultApp(file.path);
         return;
       }
-      const electron = require("electron");
-      void ((_b2 = (_a2 = electron.shell) == null ? void 0 : _a2.openPath) == null ? void 0 : _b2.call(_a2, this.getFullPath(file.path)));
+      throw new Error("No way to open files with the default application is available.");
     } catch (error) {
       console.error(`[${PLUGIN_ID}] Could not open ${file.path} with the default application.`, error);
-      new import_obsidian2.Notice(getErrorMessage(error));
+      new import_obsidian3.Notice(t("noticeOpenFailed", { message: getErrorMessage(error) }));
     }
   }
   /** Re-renders open previews, e.g. after the display language changed. */
@@ -2086,7 +2223,7 @@ ${t("pdfFailedHint")}`;
     ]);
   }
 };
-var LocalOfficePreviewView = class extends import_obsidian2.FileView {
+var LocalOfficePreviewView = class extends import_obsidian3.FileView {
   constructor(leaf, plugin) {
     super(leaf);
     this.file = null;
@@ -2236,15 +2373,15 @@ var LocalOfficePreviewView = class extends import_obsidian2.FileView {
     try {
       const text = await this.extractCopyText(file);
       if (!text.trim()) {
-        new import_obsidian2.Notice(t("noticeNoCopyableText"));
+        new import_obsidian3.Notice(t("noticeNoCopyableText"));
         return;
       }
       await navigator.clipboard.writeText(text);
-      new import_obsidian2.Notice(t("noticeCopied"));
+      new import_obsidian3.Notice(t("noticeCopied"));
       status.setText(t("statusCopied", { path: file.path }));
     } catch (error) {
       const message = getErrorMessage(error);
-      new import_obsidian2.Notice(message);
+      new import_obsidian3.Notice(message);
       status.setText(t("statusCopyFailed", { message }));
     } finally {
       button.textContent = originalText;
@@ -2477,7 +2614,7 @@ var LocalOfficePreviewView = class extends import_obsidian2.FileView {
     }
   }
 };
-var LocalOfficePreviewSettingTab = class extends import_obsidian2.PluginSettingTab {
+var LocalOfficePreviewSettingTab = class extends import_obsidian3.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -2485,7 +2622,7 @@ var LocalOfficePreviewSettingTab = class extends import_obsidian2.PluginSettingT
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new import_obsidian2.Setting(containerEl).setName(t("settingLanguage")).setDesc(t("settingLanguageDesc")).addDropdown(
+    new import_obsidian3.Setting(containerEl).setName(t("settingLanguage")).setDesc(t("settingLanguageDesc")).addDropdown(
       (dropdown) => dropdown.addOption("auto", t("languageAuto")).addOption("en", "English").addOption("ja", "\u65E5\u672C\u8A9E").setValue(this.plugin.settings.language).onChange(async (value) => {
         this.plugin.settings.language = isLanguageSetting(value) ? value : DEFAULT_SETTINGS.language;
         setLanguage(this.plugin.settings.language);
@@ -2494,7 +2631,7 @@ var LocalOfficePreviewSettingTab = class extends import_obsidian2.PluginSettingT
         this.plugin.refreshOpenViews();
       })
     );
-    const engineSetting = new import_obsidian2.Setting(containerEl).setName(t("settingPdfEngine")).setDesc(t("settingPdfEngineDesc")).addDropdown(
+    const engineSetting = new import_obsidian3.Setting(containerEl).setName(t("settingPdfEngine")).setDesc(t("settingPdfEngineDesc")).addDropdown(
       (dropdown) => dropdown.addOption("auto", t("engineAuto")).addOption("msoffice", t("engineMsOffice")).addOption("libreoffice", t("engineLibreOffice")).setValue(this.plugin.settings.pdfEngine).onChange(async (value) => {
         this.plugin.settings.pdfEngine = isPdfEngineSetting(value) ? value : DEFAULT_SETTINGS.pdfEngine;
         await this.plugin.saveSettings();
@@ -2503,34 +2640,42 @@ var LocalOfficePreviewSettingTab = class extends import_obsidian2.PluginSettingT
     );
     const detectionEl = engineSetting.descEl.createDiv({ cls: "local-office-preview-engine-status" });
     void this.renderEngineStatus(detectionEl);
-    new import_obsidian2.Setting(containerEl).setName(t("settingSofficePath")).setDesc(t("settingSofficePathDesc")).addText(
+    new import_obsidian3.Setting(containerEl).setName(t("settingSofficePath")).setDesc(t("settingSofficePathDesc")).addText(
       (text) => text.setPlaceholder("C:\\Program Files\\LibreOffice\\program\\soffice.exe").setValue(this.plugin.settings.sofficePath).onChange(async (value) => {
         this.plugin.settings.sofficePath = value.trim();
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian2.Setting(containerEl).setName(t("settingRowLimit")).setDesc(t("settingRowLimitDesc")).addText(
+    new import_obsidian3.Setting(containerEl).setName(t("settingRowLimit")).setDesc(t("settingRowLimitDesc")).addText(
       (text) => text.setPlaceholder("300").setValue(String(this.plugin.settings.maxExcelRows)).onChange(async (value) => {
         this.plugin.settings.maxExcelRows = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelRows);
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian2.Setting(containerEl).setName(t("settingColumnLimit")).setDesc(t("settingColumnLimitDesc")).addText(
+    new import_obsidian3.Setting(containerEl).setName(t("settingColumnLimit")).setDesc(t("settingColumnLimitDesc")).addText(
       (text) => text.setPlaceholder("80").setValue(String(this.plugin.settings.maxExcelColumns)).onChange(async (value) => {
         this.plugin.settings.maxExcelColumns = parsePositiveInteger(value, DEFAULT_SETTINGS.maxExcelColumns);
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian2.Setting(containerEl).setName(t("settingEmbedHeight")).setDesc(t("settingEmbedHeightDesc")).addText(
+    new import_obsidian3.Setting(containerEl).setName(t("settingEmbedHeight")).setDesc(t("settingEmbedHeightDesc")).addText(
       (text) => text.setPlaceholder(String(DEFAULT_SETTINGS.embedHeight)).setValue(String(this.plugin.settings.embedHeight)).onChange(async (value) => {
         this.plugin.settings.embedHeight = parsePositiveInteger(value, DEFAULT_SETTINGS.embedHeight);
         await this.plugin.saveSettings();
       })
     );
-    const cacheSetting = new import_obsidian2.Setting(containerEl).setName(t("settingCache")).setDesc(t("settingCacheDesc", { path: this.plugin.getCacheDir() })).addButton(
+    new import_obsidian3.Setting(containerEl).setName(t("settingPdfEmbedButtons")).setDesc(t("settingPdfEmbedButtonsDesc")).addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.pdfEmbedButtons).onChange(async (value) => {
+        var _a2;
+        this.plugin.settings.pdfEmbedButtons = value;
+        await this.plugin.saveSettings();
+        (_a2 = this.plugin.pdfEmbedActions) == null ? void 0 : _a2.refresh();
+      })
+    );
+    const cacheSetting = new import_obsidian3.Setting(containerEl).setName(t("settingCache")).setDesc(t("settingCacheDesc", { path: this.plugin.getCacheDir() })).addButton(
       (button) => button.setButtonText(t("settingCacheClear")).onClick(() => {
         this.plugin.clearPdfCache();
-        new import_obsidian2.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
+        new import_obsidian3.Notice(t("noticeCacheCleared", { plugin: PLUGIN_NAME }));
         void updateCacheSize();
       })
     );
@@ -2674,6 +2819,17 @@ try {
 }
 function toPowerShellString(value) {
   return `'${value.replace(/'/g, "''")}'`;
+}
+function getElectronShell() {
+  var _a2;
+  const override = globalThis.__lopeElectronShell;
+  if (override) return override;
+  try {
+    const electron = require("electron");
+    return typeof ((_a2 = electron == null ? void 0 : electron.shell) == null ? void 0 : _a2.openPath) === "function" ? electron.shell : null;
+  } catch (e) {
+    return null;
+  }
 }
 function getErrorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -3224,7 +3380,8 @@ function normalizeSettings(value) {
     maxExcelColumns: parsePositiveIntegerValue(source.maxExcelColumns, DEFAULT_SETTINGS.maxExcelColumns),
     language: isLanguageSetting(source.language) ? source.language : DEFAULT_SETTINGS.language,
     pdfEngine: isPdfEngineSetting(source.pdfEngine) ? source.pdfEngine : DEFAULT_SETTINGS.pdfEngine,
-    embedHeight: parsePositiveIntegerValue(source.embedHeight, DEFAULT_SETTINGS.embedHeight)
+    embedHeight: parsePositiveIntegerValue(source.embedHeight, DEFAULT_SETTINGS.embedHeight),
+    pdfEmbedButtons: typeof source.pdfEmbedButtons === "boolean" ? source.pdfEmbedButtons : DEFAULT_SETTINGS.pdfEmbedButtons
   };
 }
 function isRecord(value) {

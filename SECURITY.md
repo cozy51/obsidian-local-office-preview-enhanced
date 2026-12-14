@@ -31,6 +31,10 @@ Local Office Preview Enhanced is designed for local, read-only preview. It is de
   - A process the conversion started that does not exit, or exceeds the 120 s timeout, is terminated by its process id. Other Office processes are never terminated.
 - Temporary input copies and converter work directories are deleted after every conversion. Leftovers from interrupted conversions and cached PDFs older than 30 days are removed at startup.
 
+## Opening files in other applications
+
+"Open in default app" (Office inline previews and PDF embeds) opens the original file with Electron's `shell.openPath`, without Obsidian's "Open file in another app?" confirmation, because the user asked for it explicitly with the button. The external application's own protections (for example Excel's Protected View and macro settings) still apply. The plugin never opens files in other applications automatically.
+
 ## What the plugin does not do
 
 - It does not make network requests.
