@@ -87,9 +87,21 @@ Obsidian 用の閲覧専用 Office プレビュープラグインです。[tndgy
 - 画面構成、ツールバー（`Copy Text` / `PDF Preview` / シート選択 / `Refresh PDF`）、コマンド、既存の設定項目と既定値（英語表示時の文言もオリジナル版と同じ）。
 - 表示できる書式の範囲（セルの値のみ。結合セルは左上のセルに値を表示）。
 
+## インストール方法（BRAT・自動更新）
+
+[BRAT](https://github.com/TfTHacker/obsidian42-brat) を使うと、インストールと更新を Obsidian 内で行えます。
+
+1. コミュニティプラグインから `BRAT` をインストールして有効にします。
+2. コマンドパレットで `BRAT: Plugins: Add a beta plugin for testing (with or without version)` を実行し、`cozy51/obsidian-local-office-preview-enhanced` を入力します。バージョンは最新（Latest version）を選びます。
+3. 以後は `BRAT: Plugins: Check for updates to all beta plugins and UPDATE` で更新できます。BRAT の設定で起動時の自動更新を有効にすることもできます。
+
+- 手動でインストール済みの場合も、同じ手順で BRAT に追加すれば、設定（`data.json`）を残したまま BRAT で更新できるようになります。
+- このリポジトリが非公開（Private）の間は、BRAT の設定に GitHub の Personal Access Token（このリポジトリの Contents: Read-only 権限）を登録する必要があります。
+- 特定のバージョンに固定して追加した場合は自動更新されません。
+
 ## インストール方法（手動）
 
-1. [Releases](https://github.com/cozy51/obsidian-local-office-preview-enhanced/releases) から最新版の `main.js`、`manifest.json`、`styles.css` をダウンロードします（同梱の zip を展開しても同じです）。
+1. [Releases](https://github.com/cozy51/obsidian-local-office-preview-enhanced/releases) から最新版の `main.js`、`manifest.json`、`styles.css` をダウンロードします。
 2. Vault 内に次のフォルダを作成し、3 つのファイルを配置します。
 
    ```text
